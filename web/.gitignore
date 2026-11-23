@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.tsbuildinfo
+e2e/.results/
+e2e/.from-amp/

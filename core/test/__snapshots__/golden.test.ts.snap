@@ -1,0 +1,22 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`settings that move in fixed steps > covers the settings that move in steps 1`] = `
+[
+  "Adriatic Delay Rate: rate8",
+  "Chamber HiCut: hiCut",
+  "Chamber LowCut: lowCut",
+  "Dual Delay HiCut: hiCut",
+  "Dual Delay LowCut: lowCut",
+  "Growler Rate: rate15",
+  "Hall HiCut: hiCut",
+  "Hall LowCut: lowCut",
+  "Hot Spring HiCut: hiCut",
+  "Hot Spring LowCut: lowCut",
+  "Plate HiCut: hiCut",
+  "Plate LowCut: lowCut",
+  "Plateaux Pitch1: pitch",
+  "Plateaux Pitch2: pitch",
+  "Rotary Blend: blend",
+  "Vintage Digital Rate: rate8",
+]
+`;

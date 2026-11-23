@@ -1,0 +1,32 @@
+{
+	"name": "cata-web",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Unofficial browser editor for the Line 6 Catalyst guitar amp, over Web MIDI. Not affiliated with Line 6 or Yamaha Guitar Group.",
+	"type": "module",
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"dev": "vite",
+		"build": "tsc --noEmit && vite build",
+		"preview": "vite preview",
+		"typecheck": "tsc --noEmit",
+		"lint": "biome check .",
+		"format": "biome check --write .",
+		"check": "pnpm lint && pnpm typecheck",
+		"test:e2e": "playwright test --project=panel",
+		"test:amp": "playwright test --project=amp"
+	},
+	"dependencies": {
+		"cata-core": "workspace:*",
+		"preact": "^11.2.0"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.8",
+		"@playwright/test": "^1.65.1",
+		"@types/node": "^26.6.6",
+		"typescript": "^7.0.2",
+		"vite": "^8.3.8"
+	}
+}

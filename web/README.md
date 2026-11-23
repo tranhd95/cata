@@ -1,0 +1,72 @@
+# cata-web
+
+Unofficial browser editor for the Line 6 Catalyst 60. It talks to the amp straight from the browser tab
+over Web MIDI: no install, no server. Not affiliated with, endorsed by or supported by Line 6 or Yamaha
+Guitar Group. Tested only on a Catalyst 60 with firmware 2.02.
+
+## What it does
+
+- **Every control of the amp**, in the units Catalyst Edit shows, with explanations on hover. Knobs
+  turned on the amp, and presets picked with its buttons, show up here.
+- **Changes are marked:** a control that differs from the saved preset is highlighted with the saved
+  value; click that, or double-click the dial, to go back.
+- **Preset manager:** edit a preset, go to another, come back; the changes are kept as a draft until
+  you save. Rename, copy, swap by dragging, Save all, Discard all.
+- **Library in the browser** for presets that are not on the amp, kept across reloads. The browser can
+  clear it, so export it for a copy of your own.
+- **Catalyst Edit files:** one preset (`.catl6p`) or all twelve (`.catl6a`), both ways.
+- **Readout** of the bank and channel the amp is on, and a warning on an amp it was not tested on.
+
+Use it in Chrome or Edge on a computer (Android should work too; untested). Safari, and every browser
+on iPhone and iPad, have no Web MIDI.
+
+## Running it
+
+From the repository's top folder:
+
+```sh
+pnpm install
+pnpm dev         # builds the core, then http://localhost:5173
+```
+
+Allow MIDI when the browser asks. **Only one editor at a time:** close Catalyst Edit, other tabs of
+this editor and any other program that talks to the amp first, and use **Disconnect** here before you
+open Catalyst Edit.
+
+## Working on it
+
+In this folder:
+
+```sh
+pnpm check       # lint and typecheck
+pnpm build       # production build in dist/: a static site any HTTPS host can serve
+pnpm test:e2e    # the page in a real browser; needs no amp and changes nothing
+pnpm test:amp    # the page against a real amp on this computer (see below)
+```
+
+Run `pnpm exec playwright install chromium` once before the first browser test.
+
+**`pnpm test:amp` loads, renames, swaps and saves presets on the amp.** To leave it as it was, it first
+reads all twelve presets twice and goes on only if both reads agree. At the end it compares the amp
+with that copy and writes the copy back if anything differs, whether the tests passed or not. A sound
+that was not saved to a preset is lost. The sets it reads are kept in `e2e/.from-amp/`, which git
+ignores.
+
+## Dependencies
+
+One package ships to users: Preact, which has no dependencies of its own. Everything else is
+development tooling. Keep it that way: prefer what the browser already has.
+
+## Layout
+
+| File                 | What it does                                                                    |
+| -------------------- | ------------------------------------------------------------------------------- |
+| `src/webmidi.ts`     | The `Transport` for `cata-core`: the amp's Web MIDI ports                       |
+| `src/device.ts`      | The amp as the page sees it: connect, set, save, files                          |
+| `src/ui/store.ts`    | The page's state, and the actions that change it                                |
+| `src/ui/manager.ts`  | The preset manager: drafts, the library, what is read and written when          |
+| `src/ui/storage.ts`  | The library and drafts in the browser's database                                |
+| `src/ui/describe.ts` | Labels, ranges, units and explanations of each control                          |
+| `src/ui/files.ts`    | Preset, set and library files                                                   |
+| `src/ui/*.tsx`       | Components: knob, cards, signal chain, readout, presets sidebar, dialogs        |
+| `e2e/`               | Playwright tests, without (`*.panel.spec.ts`) and with (`*.amp.spec.ts`) an amp |

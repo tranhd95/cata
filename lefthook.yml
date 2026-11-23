@@ -1,0 +1,21 @@
+# Git hooks for the whole repository. Installed by `pnpm install` (the root "prepare" script).
+pre-commit:
+  parallel: true
+  jobs:
+    - name: biome core
+      root: core/
+      glob: "*.{ts,js,json,jsonc}"
+      run: pnpm biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      stage_fixed: true
+    - name: biome web
+      root: web/
+      glob: "*.{ts,tsx,js,json,jsonc,css,html}"
+      run: pnpm biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      stage_fixed: true
+    - name: typecheck
+      run: pnpm --filter cata-core build && pnpm -r typecheck
+
+pre-push:
+  jobs:
+    - name: test
+      run: pnpm --filter cata-core test
