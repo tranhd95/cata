@@ -1,4 +1,8 @@
 # Git hooks for the whole repository. Installed by `pnpm install` (the root "prepare" script).
+# This repo does not use Git LFS. Without this, lefthook runs `git lfs pre-push`, which opens
+# its own SSH connections to the remote and re-prompts for the key passphrase.
+skip_lfs: true
+
 pre-commit:
   parallel: true
   jobs:
