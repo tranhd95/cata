@@ -1,12 +1,17 @@
 import { TESTED } from "cata-core";
 import { useEffect } from "preact/hooks";
+import { remote } from "../device.ts";
 import { Cards } from "./Cards.tsx";
 import { Chain } from "./Chain.tsx";
 import { Dialogs } from "./dialogs.tsx";
 import { Icon } from "./Icon.tsx";
+import { Celebration, GuestNotice, PairButton, PairDialog } from "./Pair.tsx";
 import { PresetsButton, Sidebar } from "./Presets.tsx";
+import { Rail } from "./Rail.tsx";
 import { Readout } from "./Readout.tsx";
+import { openStart, Start } from "./Start.tsx";
 import { connectOrRead, disconnect, isNarrow, setSide, setSideWidth, untested, useUi } from "./store.ts";
+import { showWelcome, Welcome } from "./Welcome.tsx";
 
 /** The edge of the sidebar: drag it to make the sidebar wider or narrower. */
 function SideGrip() {
@@ -47,31 +52,85 @@ function SideGrip() {
 	);
 }
 
-function Status() {
-	const { midi } = useUi().snap;
-	if (midi.state === "connected") {
-		return (
-			<span id="status" class="pill ok" title={midi.port ?? ""}>
-				Connected
-			</span>
-		);
-	}
-	if (midi.state === "connecting") {
-		return (
-			<span id="status" class="pill">
-				Connecting…
-			</span>
-		);
-	}
+/** Read everything from the amp again; only while connected. */
+function ReadButton() {
+	const { snap, reading } = useUi();
+	if (snap.midi.state !== "connected") return null;
 	return (
-		<span id="status" class={midi.message ? "pill bad" : "pill"}>
-			{midi.message ?? "Not connected"}
-		</span>
+		<button
+			id="read"
+			class="btn iconbtn"
+			type="button"
+			disabled={reading}
+			aria-label="Read from amp"
+			data-tip="Read all settings from the amp again."
+			onClick={() => void connectOrRead()}
+		>
+			<Icon name="read" />
+			<span id="read-t" class="vh">
+				{reading ? "Reading…" : "Read from amp"}
+			</span>
+		</button>
 	);
 }
 
+/**
+ * The connection as one button that also says how it stands. Without an amp: Connect, which opens the
+ * start sheet. With one: a live dot and the amp's name, and a click lets go of it.
+ */
+function ConnectionButton() {
+	const { midi } = useUi().snap;
+	const { state, message } = midi;
+	if (state === "connected") {
+		return (
+			<button
+				id="disconnect"
+				class="btn conn on"
+				type="button"
+				data-tip={
+					remote
+						? "End the pairing. This phone then works on its own again."
+						: "Disconnect from the amp. Do this before you open Catalyst Edit."
+				}
+				onClick={disconnect}
+			>
+				<span class="sdot" aria-hidden="true" />
+				<span class="cname">{midi.port ?? "Connected"}</span>
+				<span class="cact">{remote ? "Unpair" : "Disconnect"}</span>
+				<span id="status" class="vh">
+					Connected
+				</span>
+			</button>
+		);
+	}
+	if (remote) {
+		return (
+			<button id="read" class="btn conn" type="button" disabled>
+				<span class="sdot" aria-hidden="true" />
+				<span id="status">{message ?? "Waiting for the computer"}</span>
+			</button>
+		);
+	}
+	const lost = state === "lost";
+	return (
+		<button
+			id="read"
+			class={`btn conn primary${lost ? " lost" : ""}`}
+			type="button"
+			disabled={state === "connecting"}
+			data-tip={message}
+			onClick={openStart}
+		>
+			<span class="sdot" aria-hidden="true" />
+			<span id="read-t">{state === "connecting" ? "Connecting…" : lost ? "Reconnect" : "Connect"}</span>
+			<span id="status" class="vh">
+				{state === "connecting" ? "Connecting…" : (message ?? "Not connected")}
+			</span>
+		</button>
+	);
+}
 export function App() {
-	const { snap, toast, sideOpen, reading } = useUi();
+	const { snap, toast, sideOpen } = useUi();
 	const { state } = snap.midi;
 	const risk = untested(snap);
 
@@ -106,6 +165,7 @@ export function App() {
 	return (
 		<>
 			<Sidebar />
+			<Rail />
 			<SideGrip />
 			<div class="topgrid">
 				<Readout />
@@ -113,39 +173,15 @@ export function App() {
 					<header class="top">
 						<div class="brand">
 							<PresetsButton />
-							<h1>Cata</h1>
-							<Status />
+							<h1 class="logo">
+								<img src="/icon.svg" alt="" width="48" height="48" />
+								Cata
+							</h1>
 						</div>
 						<div class="top-right">
-							{state === "connected" && (
-								<button
-									id="disconnect"
-									class="btn"
-									type="button"
-									data-tip="Lets go of the amp. Do this before you open Catalyst Edit: the amp serves one editor at a time."
-									onClick={disconnect}
-								>
-									Disconnect
-								</button>
-							)}
-							<button
-								id="read"
-								class="btn"
-								type="button"
-								disabled={state === "connecting"}
-								onClick={connectOrRead}
-							>
-								<Icon name="read" />
-								<span id="read-t">
-									{reading
-										? "Reading…"
-										: state === "connected"
-											? "Read from amp"
-											: state === "connecting"
-												? "Connecting…"
-												: "Connect to the amp"}
-								</span>
-							</button>
+							<PairButton />
+							<ReadButton />
+							<ConnectionButton />
 						</div>
 					</header>
 					<Chain />
@@ -158,23 +194,25 @@ export function App() {
 
 			{risk && (
 				<div id="untested" class="toast bad" role="alert">
-					{risk} Controls may show or set the wrong thing; take care with saving and importing.
+					{risk} Some values can be wrong. Be careful when you save or import.
 				</div>
 			)}
 
 			<Cards />
 			<Dialogs />
+			<PairDialog />
+			<GuestNotice />
+			<Celebration />
+
+			<Welcome />
+			<Start />
 
 			<footer class="foot">
-				The panel follows the amp: knobs turned on the amp show up here, and changes here go to the amp at
-				once. Drag a knob sideways (or up and down with a mouse); tap its value to type a number. To keep a
-				sound, use “Save current sound…”, or hold CH A or CH B on the amp for two seconds.
-				<span class="legal">
-					Tested only on a {TESTED.model} with firmware {TESTED.firmware}. An unofficial editor for the Line 6
-					Catalyst 60. Not affiliated with Line 6 or Yamaha Guitar Group. Runs in this tab over Web MIDI. The
-					amp serves one editor at a time: close Catalyst Edit before you connect here, and disconnect here
-					before you open it.
-				</span>
+				Cata · unofficial editor for the {TESTED.model} · tested with firmware {TESTED.firmware} · not from
+				Line 6 ·{" "}
+				<button class="linkbtn" type="button" onClick={showWelcome}>
+					About and tips
+				</button>
 			</footer>
 		</>
 	);

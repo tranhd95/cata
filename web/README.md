@@ -1,7 +1,7 @@
 # cata-web
 
 Unofficial browser editor for the Line 6 Catalyst 60. It talks to the amp straight from the browser tab
-over Web MIDI: no install, no server. Not affiliated with, endorsed by or supported by Line 6 or Yamaha
+over Web MIDI: no install, no account. Not affiliated with, endorsed by or supported by Line 6 or Yamaha
 Guitar Group. Tested only on a Catalyst 60 with firmware 2.02.
 
 ## What it does
@@ -16,6 +16,10 @@ Guitar Group. Tested only on a Catalyst 60 with firmware 2.02.
   clear it, so export it for a copy of your own.
 - **Catalyst Edit files:** one preset (`.catl6p`) or all twelve (`.catl6a`), both ways.
 - **Readout** of the bank and channel the amp is on, and a warning on an amp it was not tested on.
+- **A phone as a remote:** pair a phone on the same Wi-Fi with the computer that has the amp, and use the
+  whole page from the phone. See below.
+- **Installable:** Chrome on Android (and on a computer) offers to install it as an app, from the
+  site over HTTPS. It then opens full screen from the home screen.
 
 Use it in Chrome or Edge on a computer (Android should work too; untested). Safari, and every browser
 on iPhone and iPad, have no Web MIDI.
@@ -33,18 +37,41 @@ Allow MIDI when the browser asks. **Only one editor at a time:** close Catalyst 
 this editor and any other program that talks to the amp first, and use **Disconnect** here before you
 open Catalyst Edit.
 
+## Pairing a phone
+
+The computer keeps the amp; the phone becomes a remote for it. On the computer, choose **Pair a phone**.
+On the phone, scan the code with the camera, or open Cata and choose **Pair** (scan it in the page, or
+type the six digits). The phone is in at once and can do everything the page can.
+
+- The code is the proof: the QR code holds a long random link nobody can guess, and the six digits work
+  only for a few wrong tries per network address (set `TRUST_PROXY=1` behind a proxy). Show the code
+  only to your own phone; the computer shows which device is paired, and **Unpair** ends it.- The server only passes one message each way to start the connection (`server/signal.ts`). Everything
+  after that goes straight between the two browsers over WebRTC, with no relay and no STUN server, so
+  the phone and the computer **must be on the same Wi-Fi network, with any VPN off** (or the browser
+  excluded from it: with a VPN on, the browser only offers the VPN's address).
+- One phone at a time. A code works once, for ten minutes. **Unpair** on either side ends it.
+- If the connection drops, or either tab reloads, the phone gets back in on its own while the computer's tab
+  stays open. Scanning inside the page needs HTTPS (the camera) and Chrome's barcode reader.
+
+To try it in development, the phone must reach the dev server: run `pnpm dev:pair` (Vite on the local
+network; the pairing link then names this computer's address instead of localhost).
+
 ## Working on it
 
 In this folder:
 
 ```sh
 pnpm check       # lint and typecheck
-pnpm build       # production build in dist/: a static site any HTTPS host can serve
+pnpm build       # production build in dist/
+pnpm serve       # dist/ and the pairing messages: node server/serve.ts, port $PORT or 8080
 pnpm test:e2e    # the page in a real browser; needs no amp and changes nothing
 pnpm test:amp    # the page against a real amp on this computer (see below)
 ```
 
 Run `pnpm exec playwright install chromium` once before the first browser test.
+
+To host it, serve `dist/` over HTTPS and pass `/pair` requests to `server/serve.ts` (or run that
+server behind the HTTPS proxy for everything). Without `/pair` the page works, except pairing.
 
 **`pnpm test:amp` loads, renames, swaps and saves presets on the amp.** To leave it as it was, it first
 reads all twelve presets twice and goes on only if both reads agree. At the end it compares the amp
@@ -63,6 +90,9 @@ development tooling. Keep it that way: prefer what the browser already has.
 | -------------------- | ------------------------------------------------------------------------------- |
 | `src/webmidi.ts`     | The `Transport` for `cata-core`: the amp's Web MIDI ports                       |
 | `src/device.ts`      | The amp as the page sees it: connect, set, save, files                          |
+| `src/pair/`          | Pairing: the WebRTC link, the computer's side, the phone's remote amp           |
+| `src/qr.ts`          | QR codes for the pairing link                                                   |
+| `server/`            | The pairing messages (`signal.ts`) and a small production server (`serve.ts`)   |
 | `src/ui/store.ts`    | The page's state, and the actions that change it                                |
 | `src/ui/manager.ts`  | The preset manager: drafts, the library, what is read and written when          |
 | `src/ui/storage.ts`  | The library and drafts in the browser's database                                |

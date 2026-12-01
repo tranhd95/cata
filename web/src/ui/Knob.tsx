@@ -1,8 +1,9 @@
-// A rotary knob. Touch: drag sideways (vertical swipes scroll the page). Mouse: sideways or up and down.
+// A rotary knob. Up or right turns it up, down or left turns it down: a mouse drags at once; a finger
+// presses and holds first, and a finger that moves before the hold scrolls or swipes the page as usual.
 // Keyboard: arrows, Page Up/Down, Home, End. Tap the value to type an exact number.
 
 import { nearest } from "cata-core";
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { fmt, fullLabel, spec, tip } from "./describe.ts";
 import { getUi, type Key, savedValue, setDragging, setValue, useUi, valueAt } from "./store.ts";
 
@@ -10,6 +11,10 @@ const START = -135;
 const SWEEP = 270;
 /** How far the pointer travels for the knob's whole range, in pixels. */
 const TRAVEL = 220;
+/** How long a finger rests on a knob before it takes hold of it, in ms. */
+const HOLD_MS = 250;
+/** How far a finger may move during that time and still take hold, in pixels. */
+const HOLD_SLACK = 8;
 
 function point(radius: number, degrees: number): [number, number] {
 	const angle = (degrees * Math.PI) / 180;
@@ -27,7 +32,17 @@ export function Knob({ k }: { k: Key }) {
 	const ui = useUi();
 	const { snap } = ui;
 	const was = typeof valueAt(snap, k) === "number" ? savedValue(ui, k) : undefined;
-	const drag = useRef<{ x: number; y: number; from: number; moved: boolean } | null>(null);
+	const drag = useRef<{
+		x: number;
+		y: number;
+		from: number;
+		moved: boolean;
+		touch: boolean;
+		/** A finger has rested long enough: the knob has it, and the page does not scroll. */
+		held: boolean;
+		timer?: number;
+	} | null>(null);
+	const root = useRef<HTMLDivElement>(null);
 	const [active, setActive] = useState(false);
 	const [typing, setTyping] = useState(false);
 
@@ -58,13 +73,53 @@ export function Knob({ k }: { k: Key }) {
 	const onPointerDown = (event: PointerEvent) => {
 		const target = event.target as Element;
 		if (target.closest(".kv, .was") || event.button > 0) return;
-		drag.current = { x: event.clientX, y: event.clientY, from: now(), moved: false };
-		(event.currentTarget as Element).setPointerCapture(event.pointerId);
+		const element = event.currentTarget as Element;
+		if (event.pointerType !== "touch") {
+			drag.current = {
+				x: event.clientX,
+				y: event.clientY,
+				from: now(),
+				moved: false,
+				touch: false,
+				held: false,
+			};
+			element.setPointerCapture(event.pointerId);
+			return;
+		}
+		// Touch: nothing happens until the finger has rested a moment, so that scrolling and swiping past a
+		// knob still work.
+		const d = { x: event.clientX, y: event.clientY, from: now(), moved: false, touch: true, held: false };
+		const pointer = event.pointerId;
+		drag.current = {
+			...d,
+			timer: window.setTimeout(() => {
+				if (drag.current?.timer === undefined) return;
+				drag.current.held = true;
+				drag.current.from = now();
+				navigator.vibrate?.(10);
+				setActive(true);
+				setDragging(true);
+				try {
+					element.setPointerCapture(pointer);
+				} catch {
+					// the finger was lifted in the meantime
+				}
+			}, HOLD_MS),
+		};
 	};
 	const onPointerMove = (event: PointerEvent) => {
 		const d = drag.current;
 		if (!d) return;
-		const delta = event.clientX - d.x + (event.pointerType === "mouse" ? d.y - event.clientY : 0);
+		if (d.touch && !d.held) {
+			// moving before the hold: this is a scroll or a swipe, not a turn
+			if (Math.hypot(event.clientX - d.x, event.clientY - d.y) > HOLD_SLACK) {
+				clearTimeout(d.timer);
+				drag.current = null;
+			}
+			return;
+		}
+		// up or right turns it up, down or left turns it down: the same for a finger and a mouse
+		const delta = d.y - event.clientY + (event.clientX - d.x);
 		if (!d.moved && Math.abs(delta) < 4) return;
 		if (!d.moved) {
 			d.moved = true;
@@ -77,11 +132,28 @@ export function Knob({ k }: { k: Key }) {
 	const onPointerEnd = () => {
 		const d = drag.current;
 		drag.current = null;
-		if (!d?.moved) return;
+		if (d) clearTimeout(d.timer);
+		if (d?.held) setActive(false);
+		if (!d?.moved) {
+			if (d?.held) setDragging(false);
+			return;
+		}
 		setActive(false);
 		turnTo(now()); // make sure the amp ends on the value shown
 		setDragging(false);
 	};
+	// Once a finger holds the knob, the page must not scroll under it. Only a listener that is not passive
+	// may stop that, and Preact's are passive, so this one is added by hand.
+	useEffect(() => {
+		const element = root.current;
+		if (!element) return;
+		const stopScroll = (event: TouchEvent) => {
+			if (drag.current?.held) event.preventDefault();
+		};
+		element.addEventListener("touchmove", stopScroll, { passive: false });
+		return () => element.removeEventListener("touchmove", stopScroll);
+	}, []);
+
 	const onKeyDown = (event: KeyboardEvent) => {
 		if (event.target !== event.currentTarget) return;
 		const big = Math.max(1, Math.round(span / 10));
@@ -108,6 +180,7 @@ export function Knob({ k }: { k: Key }) {
 
 	return (
 		<div
+			ref={root}
 			class={`knob${known ? "" : " unknown"}${active ? " active" : ""}${was === undefined ? "" : " changed"}`}
 			role="slider"
 			tabIndex={0}
@@ -123,6 +196,10 @@ export function Knob({ k }: { k: Key }) {
 			onPointerUp={onPointerEnd}
 			onPointerCancel={onPointerEnd}
 			onKeyDown={onKeyDown}
+			onContextMenu={(event) => {
+				// a long touch turns the knob; it does not open the browser's menu
+				if (drag.current?.touch) event.preventDefault();
+			}}
 			onDblClick={(event) => {
 				// a double click on the dial goes back to what the preset has saved
 				if (was !== undefined && !(event.target as Element).closest(".kv, .was")) setValue(k, was);

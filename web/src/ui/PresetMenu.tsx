@@ -83,8 +83,8 @@ export function PresetMenu({ target, close }: { target: Ref; close: () => void }
 				{isEdited(entry) && (
 					<p class="hint">
 						{inSlot
-							? "Not on the amp yet. The amp still has the version from before."
-							: "Not saved yet. The library still has the version from before."}
+							? "Not saved to the amp. The amp still has the old version."
+							: "Not saved. The library still has the old version."}
 					</p>
 				)}
 
@@ -110,8 +110,8 @@ export function PresetMenu({ target, close }: { target: Ref; close: () => void }
 					))}
 				</div>
 				<p class="hint">
-					The slot turns yellow. Nothing is written to the amp until you save. To swap two presets, drag one
-					onto the other in the list.
+					The slot turns yellow. The amp does not change until you save. To swap two presets, drag one onto
+					the other.
 				</p>
 
 				<div class="actions">

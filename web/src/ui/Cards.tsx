@@ -3,13 +3,15 @@
 
 import { catalyst60, type Slot } from "cata-core";
 import type { ComponentChildren } from "preact";
+import { useEffect } from "preact/hooks";
 import type { Section } from "../device.ts";
-import { Options, PickerButton, Route, Stomp, Toggle } from "./controls.tsx";
+import { Options, PickerButton, Position, Power, Route, Stomp, Toggle } from "./controls.tsx";
 import { effectNamed, modelKey, SECTION, settingList } from "./describe.ts";
 import { CATEGORY_CLASS, Icon, type IconName } from "./Icon.tsx";
 import { Knob } from "./Knob.tsx";
 import { type Key, setValue, update, useUi, valueAt } from "./store.ts";
 import { TIPS } from "./tips.ts";
+import { showWelcome } from "./Welcome.tsx";
 
 const CATEGORIES = [...new Set(catalyst60.effects.map((effect) => effect.category))];
 
@@ -110,7 +112,7 @@ function ModelPicker({ slot }: { slot: Slot }) {
 						disabled={c === taken}
 						data-tip={
 							c === taken
-								? "Used by the other effect slot. The two effects must be of different types."
+								? "The other effect uses this type. The two effects must be of different types."
 								: TIPS.cats[c]
 						}
 						onClick={() => update({ browse: { ...browse, [slot]: c } })}
@@ -151,12 +153,19 @@ function EffectCard({ slot }: { slot: Slot }) {
 	const category = CATEGORY_CLASS[effectNamed(valueAt(snap, modelKey(slot)))?.category ?? ""];
 	return (
 		<Card id={slot} kind={`fx ${category ?? ""}`} icon={category ?? "sliders"} title={SECTION[slot]}>
+			{/* On a phone: on/off and position first, in reach without scrolling. */}
+			<div class="powerbar">
+				<Power k={`${slot}On`} />
+				<Position slot={slot} />
+			</div>
 			<Route slot={slot} />
 			<ModelPicker slot={slot} />
-			<div class="knobs big main">
-				<Knob k={`${slot}Amount`} />
+			<div class="fxknobs">
+				<div class="knobs big main">
+					<Knob k={`${slot}Amount`} />
+				</div>
+				{knobs.length > 0 && <div class="knobs">{knobs}</div>}
 			</div>
-			{knobs.length > 0 && <div class="knobs">{knobs}</div>}
 			{options.length > 0 && (
 				<div class="sub opts">
 					<h3>
@@ -172,10 +181,30 @@ function EffectCard({ slot }: { slot: Slot }) {
 }
 
 export function Cards() {
+	const { snap } = useUi();
 	const amp = useSettings("amp");
 	const global = useSettings("global");
+	// On a phone the cards are pages, in the order the signal goes through them: the noise gate, effects
+	// before the amp, the amp, effects after it, then the output. An effect whose position is not known
+	// yet goes after.
+	const slots = ["fx1", "fx2"] as const;
+	const order = [
+		"gate",
+		...slots.filter((slot) => valueAt(snap, `${slot}Post`) === false),
+		"amp",
+		...slots.filter((slot) => valueAt(snap, `${slot}Post`) !== false),
+		"out",
+	];
+	const pages = Object.fromEntries(order.map((id, i) => [`--page-${id}`, String(i + 1)]));
+	// On a phone, open on the amp's page, not on the gate before it.
+	useEffect(() => {
+		const cards = document.getElementById("cards");
+		const amp = document.getElementById("card-amp");
+		if (!cards || !amp || cards.scrollWidth <= cards.clientWidth) return;
+		cards.scrollLeft = amp.getBoundingClientRect().left - cards.getBoundingClientRect().left;
+	}, []);
 	return (
-		<main id="cards" class="cards" data-needs-amp>
+		<main id="cards" class="cards" data-needs-amp style={pages}>
 			<Card id="amp" kind="amp" icon="amp" title="Amp">
 				<div class="mainpanel">
 					<AmpPicker />
@@ -214,10 +243,17 @@ export function Cards() {
 			<EffectCard slot="fx1" />
 			<EffectCard slot="fx2" />
 			<Card id="gate" icon="gate" title="Noise gate" header={<Toggle k="gateOn" label="On" />}>
-				<div class="knobs">
+				<div class="powerbar">
+					<Power k="gateOn" />
+				</div>
+				<div class="knobs big">
 					<Knob k="gateThreshold" />
 					<Knob k="gateDecay" />
 				</div>
+				<p class="note phone-only">
+					The gate mutes the guitar when the signal is below the threshold. This removes hum and hiss between
+					notes. Decay sets how slowly the gate closes.
+				</p>
 			</Card>
 			<Card id="out" kind="half" icon="out" title="Output and global">
 				<div class="row">
@@ -225,6 +261,11 @@ export function Cards() {
 					<PickerButton k="mic" options={catalyst60.mics} label="Mic" />
 				</div>
 				<p class="note">Cabinet and mic shape the direct out, headphones and USB signal, not the speaker.</p>
+				<p class="note phone-only">
+					<button class="linkbtn" type="button" onClick={showWelcome}>
+						About Cata and tips
+					</button>
+				</p>
 				<div class="sub">
 					<h3>
 						<Icon name="sliders" size={14} />

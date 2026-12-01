@@ -1,3 +1,4 @@
+import { useRef } from "preact/hooks";
 // Presets live in a sidebar on the left: the twelve on the amp, then the library in this browser.
 // A preset with a yellow dot differs from what is saved. The sidebar can be hidden; the choice is
 // remembered on this device.
@@ -17,9 +18,10 @@ import {
 	select,
 	swap,
 } from "./manager.ts";
-import { ask, recall, setSide, update, useUi } from "./store.ts";
+import { ask, isNarrow, recall, setSide, update, useUi } from "./store.ts";
 
 const DRAG_TYPE = "application/x-cata-preset";
+const HOLD_MS = 450;
 
 function dragged(event: DragEvent): Ref | null {
 	try {
@@ -40,13 +42,44 @@ function Row(props: {
 	/** For the swap transition: how many rows away this preset came from. */
 	slide?: number;
 }) {
-	const { current, working } = useUi();
+	const { current, working, picked } = useUi();
 	const isCurrent = sameRef(current, props.target);
+	const isPicked = sameRef(picked, props.target);
+	// Touch screens cannot drag between rows: hold a preset to pick it up, then tap where it should go.
+	const hold = useRef<{ timer: number; fired: boolean } | null>(null);
+	const startHold = (event: PointerEvent) => {
+		if (event.pointerType !== "touch" || working) return;
+		const timer = window.setTimeout(() => {
+			if (!hold.current) return;
+			hold.current.fired = true;
+			navigator.vibrate?.(15);
+			update({ picked: props.target });
+		}, HOLD_MS);
+		hold.current = { timer, fired: false };
+	};
+	const endHold = () => {
+		if (hold.current) clearTimeout(hold.current.timer);
+	};
+	const onClick = () => {
+		if (hold.current?.fired) {
+			hold.current = null; // the hold picked it up; this release is not a tap
+			return;
+		}
+		hold.current = null;
+		if (picked) {
+			if (isPicked) return update({ picked: null });
+			if (props.onDropped) props.onDropped(picked);
+			return update({ picked: null });
+		}
+		// On a narrow screen the sidebar covers the panel: get out of the way, as picking Manual does.
+		if (isNarrow()) setSide(false);
+		void select(props.target, props.label);
+	};
 	const edited = isEdited(props.entry);
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: dropping is an extra; every move is also in the "more" dialog
 		<div
-			class={`prow${props.slide ? " swapped" : ""}`}
+			class={`prow${props.slide ? " swapped" : ""}${isPicked ? " picked" : ""}`}
 			style={props.slide ? { "--dy": `${props.slide * 100}%` } : undefined}
 			onDragOver={(event) => {
 				if (!props.onDropped || !event.dataTransfer?.types.includes(DRAG_TYPE)) return;
@@ -69,7 +102,15 @@ function Row(props: {
 				disabled={working !== null}
 				draggable
 				onDragStart={(event) => event.dataTransfer?.setData(DRAG_TYPE, JSON.stringify(props.target))}
-				onClick={() => select(props.target, props.label)}
+				onClick={onClick}
+				onPointerDown={startHold}
+				onPointerUp={endHold}
+				onPointerCancel={endHold}
+				onPointerLeave={endHold}
+				onContextMenu={(event) => {
+					// a long touch is "pick up", not the browser's menu
+					if (hold.current) event.preventDefault();
+				}}
 			>
 				{props.slot && <span class="slot">{props.slot}</span>}
 				<span class="nm">{props.name || "–"}</span>
@@ -104,7 +145,7 @@ function Row(props: {
 function askDiscardAll(): void {
 	ask({
 		title: "Discard all changes",
-		lines: ["!Every preset with a yellow dot goes back to its saved version. This cannot be undone."],
+		lines: ["!All presets with a yellow dot go back to their saved version. You cannot undo this."],
 		action: "Discard all",
 		working: "Going back",
 		run: async () => {
@@ -114,7 +155,7 @@ function askDiscardAll(): void {
 }
 
 export function Sidebar() {
-	const { snap, bank, library, working, swapMark } = useUi();
+	const { snap, bank, library, working, swapMark, picked } = useUi();
 	const count = editedCount();
 	return (
 		<aside id="side" class="side" aria-label="Presets" data-busy={working ? "yes" : undefined}>
@@ -180,7 +221,25 @@ export function Sidebar() {
 				})}
 			</div>
 
-			<p class="hint">Drag a preset onto another to swap the two.</p>
+			{picked ? (
+				<div class="pickbar" role="status">
+					<span>
+						Tap a slot to {picked.kind === "slot" ? "swap with" : "copy"}{" "}
+						<b>
+							{picked.kind === "slot"
+								? PRESET_SLOTS[picked.index]
+								: (shownSound(
+										library.find((item) => item.id === picked.id)?.entry ?? { saved: null, draft: null },
+									)?.name ?? "")}
+						</b>
+					</span>
+					<button class="btn" type="button" onClick={() => update({ picked: null })}>
+						Cancel
+					</button>
+				</div>
+			) : (
+				<p class="hint">Drag a preset onto another to swap the two; on a touch screen, hold it, then tap.</p>
+			)}
 
 			<h3 class="libhead">Library, in this browser</h3>
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: dropping is an extra; "Copy to library" is in the "more" dialog */}
@@ -217,7 +276,7 @@ export function Sidebar() {
 				</button>
 			</div>
 			<p class="hint">
-				The library is kept by this browser, which can clear it. Export it to have a copy of your own.
+				This browser keeps the library, and can delete it. Export the library to keep a copy.
 			</p>
 
 			<div class="ampbtns" data-needs-amp>

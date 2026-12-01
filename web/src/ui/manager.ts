@@ -28,7 +28,7 @@ import {
 } from "cata-core";
 import { device, type Snapshot } from "../device.ts";
 import { keepStorage, load as loadStored, store } from "./storage.ts";
-import { getUi, message, toast, update } from "./store.ts";
+import { forgetRecent, getUi, message, toast, update } from "./store.ts";
 
 /** A preset in one of the two lists. */
 export type Ref = { kind: "slot"; index: number } | { kind: "library"; id: string };
@@ -193,7 +193,7 @@ async function load(ref: Ref): Promise<void> {
 		if (draft && !sameSettings) await device.loadSound(draft);
 	} else {
 		const sound = shownSound(entryOf(ref));
-		if (!sound) throw new Error("That preset is not in the library any more.");
+		if (!sound) throw new Error("This preset is not in the library now.");
 		await device.loadSound(sound);
 	}
 	update({ current: ref });
@@ -264,7 +264,7 @@ export const copyTo = (from: Ref, to: number) =>
 		const before = currentShown();
 		const touched = from.kind === "slot" ? await read([from.index]) : false;
 		const sound = shownSound(entryOf(from));
-		if (!sound) throw new Error("That preset could not be read.");
+		if (!sound) throw new Error("Cannot read this preset.");
 		update({ bank: placed(getUi().bank, to, sound) });
 		await settle(touched, before);
 	});
@@ -274,7 +274,7 @@ export const copyToLibrary = (index: number) =>
 		const before = currentShown();
 		const touched = await read([index]);
 		const sound = shownSound(getUi().bank[index] ?? EMPTY_ENTRY);
-		if (!sound) throw new Error("That preset could not be read.");
+		if (!sound) throw new Error("Cannot read this preset.");
 		const added = addToLibrary(sound);
 		toast(added ? `“${added}” is now in the library too.` : "The library already has this preset.");
 		await settle(touched, before);
@@ -313,9 +313,24 @@ export function removeFromLibrary(id: string): void {
 
 export const discard = (ref: Ref) =>
 	work("Going back…", async () => {
-		setEntry(ref, afterDiscard(entryOf(ref)));
-		if (sameRef(getUi().current, ref)) await load(ref);
+		forgetRecent();
+		const entry = afterDiscard(entryOf(ref));
+		setEntry(ref, entry);
+		if (sameRef(getUi().current, ref)) await backTo(ref, entry.saved);
 	});
+
+/**
+ * Put the amp back on the saved version of a preset. That version is known already, so it is not read
+ * again: a read can catch the amp halfway, and the amp may not reload a preset it is already on. The slot
+ * is loaded, and if the amp still plays something else, the saved settings are sent.
+ */
+async function backTo(ref: Ref, saved: Sound | null): Promise<void> {
+	if (!saved) return load(ref);
+	if (ref.kind === "slot") await device.recall(ref.index + 1);
+	const onAmp = await device.readSound();
+	if (!sameSound(settingsOnly(onAmp), settingsOnly(saved))) await device.loadSound(saved);
+	update({ current: ref });
+}
 
 /** Take back every change that is not saved, in both lists. */
 export const discardAll = () =>
@@ -326,7 +341,8 @@ export const discardAll = () =>
 			bank: bank.map(afterDiscard),
 			library: library.map((item) => ({ ...item, entry: afterDiscard(item.entry) })),
 		});
-		if (current && wasEdited) await load(current);
+		if (current && wasEdited) await backTo(current, entryOf(current).saved);
+		forgetRecent();
 		toast("All changes discarded.");
 	});
 
@@ -431,7 +447,7 @@ export function addFromFile(text: string): number {
 	try {
 		parsed = JSON.parse(text);
 	} catch {
-		throw new Error("That file could not be read.");
+		throw new Error("Cannot read this file.");
 	}
 	const sounds =
 		parsed.format === LIBRARY_FORMAT && Array.isArray(parsed.presets)

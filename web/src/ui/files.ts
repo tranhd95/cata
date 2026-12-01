@@ -36,15 +36,15 @@ export const exportSound = () =>
 	attempt(async () => {
 		const preset = await device.exportPreset();
 		download(preset.text, `${safeName(preset.name)}.catl6p`);
-		toast("Sound exported as a Catalyst Edit preset file.");
+		toast("Saved as a Catalyst Edit preset file.");
 	});
 
 /** Takes a Catalyst Edit preset, or a file in this panel's own format. */
 export function importSound(): void {
 	pickFile(".catl6p,.json,application/json", async (_, text) => {
 		const problems = await device.importFile(text);
-		if (problems.length) toast(`Imported, except: ${problems.join("; ")}`, "bad");
-		else toast("Sound sent to the amp. It is not saved to a preset yet.");
+		if (problems.length) toast(`Imported. These failed: ${problems.join("; ")}`, "bad");
+		else toast("Sound sent to the amp. It is not saved yet.");
 	});
 }
 
@@ -82,8 +82,8 @@ export function exportAll(): void {
 	ask({
 		title: "Export all 12 presets",
 		lines: [
-			"The amp loads each preset in turn so that it can be read. This takes about half a minute, and you will hear the sound change.",
-			"!Changes to the current sound that are not saved to a preset will be lost.",
+			"The amp loads each preset to read it. This takes about 30 seconds. You hear the sound change.",
+			"!You lose changes to the current sound that are not saved.",
 		],
 		action: "Export all",
 		working: "Reading",
@@ -102,17 +102,17 @@ export function importAll(): void {
 		ask({
 			title: "Replace all 12 presets",
 			lines: [
-				`“${filename}” holds these presets:`,
+				`“${filename}” has these presets:`,
 				PRESET_SLOTS.map((slot, i) => [slot, withoutSlot(names[i] ?? "", slot)] as const),
-				"!This replaces all 12 presets on the amp. It cannot be undone. Export the present ones first if you may want them back.",
-				...(risk ? [`!${risk} The presets may not be written correctly.`] : []),
+				"!This replaces all 12 presets on the amp. You cannot undo this. To keep the current presets, export them first.",
+				...(risk ? [`!${risk} Some presets can be written wrong.`] : []),
 			],
-			first: { action: "Export present presets first", working: "Reading", run: downloadAll },
+			first: { action: "Export the current presets first", working: "Reading", run: downloadAll },
 			action: "Replace all 12",
 			working: "Writing",
 			run: async (progress) => {
 				const problems = await importAllSlots(text, progress);
-				if (problems.length) toast(`Written, except: ${problems.join("; ")}`, "bad");
+				if (problems.length) toast(`Written. These failed: ${problems.join("; ")}`, "bad");
 				else toast("All 12 presets written to the amp.");
 			},
 		});

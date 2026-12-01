@@ -2,6 +2,7 @@
 // on screen. Components read it with `useUi()` and change it through the functions exported here.
 
 import {
+	type AmpInfo,
 	type AmpState,
 	absorb,
 	type Entry,
@@ -15,7 +16,8 @@ import {
 	ValueType,
 } from "cata-core";
 import { useEffect, useState } from "preact/hooks";
-import { device, type Section, type Snapshot } from "../device.ts";
+import { device, remote, type Section, type Snapshot } from "../device.ts";
+import { type FoundAmp, probeAmp, watchAmps } from "../webmidi.ts";
 import { slotWritten } from "./manager.ts";
 
 /** A control's address: "gain" for a main control, "fx2/Decay" for an advanced setting. */
@@ -38,10 +40,19 @@ export interface SaveState {
 export interface AskState {
 	title: string;
 	/** Paragraphs (a leading "!" marks a warning), or a list of [slot, name] rows. */
-	lines: readonly (string | readonly (readonly [string, string])[])[];
+	/** Text (a leading ! makes it a warning), rows of presets (slot, name), or a list of changes. */
+	lines: readonly (string | readonly (readonly [string, string])[] | { changes: readonly Change[] })[];
 	action: string;
-	/** Something offered before the action, such as making a copy of what is about to be replaced. */
-	first?: { action: string; working: string; run: (progress: (done: number) => void) => Promise<void> };
+	/**
+	 * A second choice. Usually something to do before the action, such as making a copy of what is about
+	 * to be replaced; the question then stays open. With `ends`, it is another answer, and closes it.
+	 */
+	first?: {
+		action: string;
+		working: string;
+		ends?: boolean;
+		run: (progress: (done: number) => void) => Promise<void>;
+	};
 	/** Which of the two is running. */
 	step?: "first" | "action";
 	/** The verb shown with the count while it runs, as in "Reading 3 of 12…". */
@@ -71,8 +82,14 @@ export interface Ui {
 	working: string | null;
 	/** The two slots that were swapped last, for the transition; `n` tells one swap from the next. */
 	swapMark: { a: number; b: number; n: number } | null;
+	/** A preset picked up with touch-and-hold; the next tap on a slot swaps (or copies) it there. */
+	picked: { kind: "slot"; index: number } | { kind: "library"; id: string } | null;
 	/** The preset whose dialog is open. */
 	presetMenu: { kind: "slot"; index: number } | { kind: "library"; id: string } | null;
+	/** The amps the browser can see; null until MIDI is allowed for this page (or on a paired phone). */
+	amps: FoundAmp[] | null;
+	/** What each of those amps said it is, by port id: undefined while asking, null if it could not be asked. */
+	ampInfo: Record<string, AmpInfo | null | undefined>;
 }
 
 const SIDE_KEY = "cata.sidebar";
@@ -102,7 +119,10 @@ let ui: Ui = {
 	current: null,
 	working: null,
 	swapMark: null,
+	picked: null,
 	presetMenu: null,
+	amps: null,
+	ampInfo: {},
 };
 const listeners = new Set<() => void>();
 
@@ -180,6 +200,11 @@ let dragging = false;
 // for that control is older than what is on screen, and the value set here wins.
 const SETTLE_MS = 800;
 const recent = new Map<Key, { value: Value; at: number }>();
+
+/** Forget the changes made here a moment ago: what the amp reports wins again, at once. */
+export function forgetRecent(): void {
+	recent.clear();
+}
 
 function withRecent(snap: Snapshot): Snapshot {
 	const now = Date.now();
@@ -280,6 +305,24 @@ export function savedValue(now: Ui, key: Key): Value | undefined {
 	return was !== undefined && shows !== undefined && was !== shows ? was : undefined;
 }
 
+/** One changed setting, as shown before saving or discarding: its name, the saved value, the new one. */
+export interface Change {
+	label: string;
+	was: string;
+	now: string;
+}
+
+/** Every control whose value differs from the saved preset, main controls first. */
+export function changedKeys(now: Ui): Key[] {
+	const saved = savedStateOf(now);
+	if (!saved) return [];
+	const keys: Key[] = Object.keys(saved.tone) as Key[];
+	for (const section of ["amp", "fx1", "fx2", "global"] as const) {
+		for (const name of Object.keys(saved[section])) keys.push(`${section}/${name}`);
+	}
+	return keys.filter((key) => savedValue(now, key) !== undefined);
+}
+
 // ---- the sidebar's width ------------------------------------------------------------------
 
 const WIDTH_KEY = "cata.sidebar.width";
@@ -305,13 +348,13 @@ try {
 
 // ---- connection and presets ----------------------------------------------------
 
-export async function connectOrRead(): Promise<void> {
+export async function connectOrRead(id?: string): Promise<void> {
 	await attempt(async () => {
-		if (!device.connected) return device.connect();
+		if (!device.connected) return device.connect(id);
 		update({ reading: true });
 		try {
 			await device.read();
-			toast("Read the amp's current settings.");
+			toast("Settings read from the amp.");
 		} finally {
 			update({ reading: false });
 		}
@@ -373,8 +416,9 @@ export async function confirmAsk(step: "first" | "action" = "action"): Promise<v
 			if (ui.ask) update({ ask: { ...ui.ask, done } });
 		}),
 	);
-	// After the first step the question stays open, so that the action itself can follow.
-	update({ ask: step === "first" ? { ...question, busy: false, done: 0 } : null });
+	// After a step done first, the question stays open, so that the action itself can follow.
+	const stays = step === "first" && !question.first?.ends;
+	update({ ask: stays ? { ...question, busy: false, done: 0 } : null });
 }
 
 /** A warning when the connected amp is not the model and firmware this panel was tested on; else null. */
@@ -383,6 +427,27 @@ export function untested(snap: Snapshot): string | null {
 	if (!info || info.tested) return null;
 	const tested = `${TESTED.model} with firmware ${TESTED.firmware}`;
 	if (!info.model)
-		return `This amp did not answer as a ${TESTED.model}. The panel was tested only on a ${tested}.`;
-	return `This amp reports firmware ${info.firmware ?? "of an unknown version"}. The panel was tested only on a ${tested}.`;
+		return `This amp did not say it is a ${TESTED.model}. Cata was tested only on a ${tested}.`;
+	return `This amp has firmware ${info.firmware ?? "of an unknown version"}. Cata was tested only on a ${tested}.`;
+}
+
+// The amps plugged in, kept up to date, so that the start sheet can name each one and say what firmware
+// it has. Each is asked once, and only while nothing is connected: asking talks to the amp.
+const asked = new Set<string>();
+function askAmps(amps: FoundAmp[] | null): void {
+	const here = new Set(amps?.map((amp) => amp.id));
+	for (const id of [...asked]) if (!here.has(id)) asked.delete(id); // unplugged: ask again next time
+	if (!amps || device.connected || ui.snap.midi.state === "connecting") return;
+	for (const amp of amps) {
+		if (asked.has(amp.id)) continue;
+		asked.add(amp.id);
+		update({ ampInfo: { ...ui.ampInfo, [amp.id]: undefined } });
+		void probeAmp(amp.id).then((info) => update({ ampInfo: { ...ui.ampInfo, [amp.id]: info } }));
+	}
+}
+if (!remote) {
+	void watchAmps((amps) => {
+		update({ amps });
+		askAmps(amps);
+	});
 }

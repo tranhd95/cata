@@ -1,4 +1,4 @@
-export { Amp, type AmpInfo, type AmpOptions, PRESET_SLOTS, TESTED } from "./amp.js";
+export { Amp, type AmpInfo, type AmpOptions, PRESET_SLOTS, probe, TESTED } from "./amp.js";
 export {
 	afterDiscard,
 	afterSave,

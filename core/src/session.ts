@@ -89,6 +89,24 @@ export class Session {
 		}
 	}
 
+	/**
+	 * Wait for the standard identity reply, which says which device this is; ask again if it does not
+	 * come. The amp's own reply often comes first, and the standard one can be late. Null if it never came.
+	 */
+	async identify(ms = 1000): Promise<Uint8Array | null> {
+		const until = (deadline: number) =>
+			new Promise<void>((resolve) => {
+				const check = () => (this.identity || Date.now() >= deadline ? resolve() : setTimeout(check, 25));
+				check();
+			});
+		await until(Date.now() + ms);
+		if (!this.identity) {
+			await this.#transport.send(IDENTITY_REQUEST);
+			await until(Date.now() + ms);
+		}
+		return this.identity;
+	}
+
 	/** Send one command and wait for its reply. Null if the amp did not answer in time. */
 	call(req: Request): Promise<Uint8Array | null> {
 		const result = this.#queue.then(() => this.#exchange(req));

@@ -9,6 +9,8 @@
 	},
 	"scripts": {
 		"dev": "vite",
+		"dev:pair": "vite --host",
+		"serve": "node --experimental-strip-types server/serve.ts",
 		"build": "tsc --noEmit && vite build",
 		"preview": "vite preview",
 		"typecheck": "tsc --noEmit",

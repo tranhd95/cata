@@ -1,5 +1,5 @@
 // The panel's view of the amp, straight on top of cata-core and Web MIDI in this tab.
-// A second implementation (a remote server, or a paired tab) can offer the same members.
+// A paired phone uses a second implementation with the same members (pair/remote.ts).
 
 import {
 	Amp,
@@ -16,6 +16,7 @@ import {
 	type Tone,
 	toneToItems,
 } from "cata-core";
+import { PAIR_LINK, pairingToJoin, RemoteDevice } from "./pair/remote.ts";
 import { type AmpPorts, openAmp } from "./webmidi.ts";
 
 export type Section = "amp" | "global" | Slot;
@@ -80,12 +81,15 @@ class Device {
 		};
 	}
 
-	/** Ask the browser for the amp and read everything from it. Needs a click: browsers require one for MIDI. */
-	async connect(): Promise<void> {
+	/**
+	 * Ask the browser for the amp (this one, by its output port's id, if several are connected) and read
+	 * everything from it. Needs a click the first time: browsers require one for MIDI.
+	 */
+	async connect(id?: string): Promise<void> {
 		if (this.#amp) return;
 		this.#status({ port: null, state: "connecting" });
 		try {
-			const ports = await openAmp();
+			const ports = await openAmp(id);
 			this.#ports = ports;
 			ports.onDisconnect(() => void this.#drop("lost", "The amp was disconnected."));
 			const amp = new Amp(ports.transport, {
@@ -209,7 +213,7 @@ class Device {
 		try {
 			parsed = JSON.parse(text);
 		} catch {
-			throw new Error("That file could not be read as a sound.");
+			throw new Error("Cannot read this file as a sound.");
 		}
 		if ((parsed as { format?: unknown } | null)?.format === SOUND_FORMAT) return this.importSound(parsed);
 		const { failed } = await amp.importPreset(text);
@@ -237,7 +241,7 @@ class Device {
 		const amp = this.#need();
 		const sound = file as Partial<SoundFile> | null;
 		if (!sound || typeof sound !== "object" || sound.format !== SOUND_FORMAT) {
-			throw new Error("This is not a sound file made by this panel.");
+			throw new Error("This is not a Cata sound file.");
 		}
 		const problems: string[] = [];
 		const tone: Record<string, unknown> = {};
@@ -290,4 +294,21 @@ class Device {
 	}
 }
 
-export const device = new Device();
+/** What the panel uses: the amp in this tab, or one on a paired computer (pair/remote.ts). */
+export type DeviceApi = { [K in keyof Device]: Device[K] };
+
+const joining = pairingToJoin();
+
+/** In a paired phone's tab: its connection to the computer. Null in a tab that has the amp itself. */
+export const remote: RemoteDevice | null = joining ? new RemoteDevice(joining) : null;
+
+export const device: DeviceApi = remote ?? new Device();
+
+// A new pairing link opened in this tab (a scanned code, for example) changes only the part after #:
+// start that pairing.
+window.addEventListener("hashchange", () => {
+	const code = PAIR_LINK.exec(location.hash)?.[1];
+	if (!code) return;
+	if (remote) remote.pairWith(code);
+	else location.reload();
+});

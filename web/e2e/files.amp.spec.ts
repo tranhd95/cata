@@ -103,9 +103,19 @@ async function choose(action: () => Promise<void>, path: string) {
 
 const sound = (text: string) => JSON.parse(text).data.tone;
 
-test("connects and shows the amp's presets", async () => {
-	await page.locator("#read").click();
+/** Connect from the start sheet, which shows while there is no amp (Connect in the header opens it). */
+async function connect() {
+	const start = page.getByRole("dialog", { name: "How do you want to start?" });
+	if (!(await start.isVisible())) await page.locator("#read").click();
+	await start
+		.getByRole("button", { name: /^Connect/ })
+		.first()
+		.click();
 	await expect(page.locator("#status")).toHaveText("Connected", { timeout: 20_000 });
+}
+
+test("connects and shows the amp's presets", async () => {
+	await connect();
 	await expect(page.locator("#readout .lcd")).toHaveText(/^([1-6][AB]|M)$/);
 	await expect(page.locator("#side .plist:not(.lib) .pmain")).toHaveCount(13);
 	// This is the amp the panel was tested on, so there is no warning about model or firmware.
@@ -241,8 +251,39 @@ test("the big knob of a pitch effect is its interval, and Disconnect lets go of 
 	await page.locator("#disconnect").click();
 	await expect(page.locator("#status")).toHaveText("Not connected");
 	await expect(page.locator("#disconnect")).toHaveCount(0);
-	await page.locator("#read").click();
-	await expect(page.locator("#status")).toHaveText("Connected", { timeout: 20_000 });
+	await connect();
+});
+
+test("discarding from the channel box takes the knob back, and no change is shown after", async () => {
+	const current = page.locator("#side .plist:not(.lib) .pmain.cur");
+	if ((await current.count()) === 0) await page.locator("#side .plist:not(.lib) .pmain").nth(1).click();
+	await idle();
+	// start from the saved version
+	if (await current.locator(".dot").count()) {
+		await current.locator("xpath=..").locator(".pmore").click();
+		await page.getByRole("button", { name: "Discard changes", exact: true }).click();
+		await idle();
+	}
+	const gain = page.locator('.knob[data-key="gain"]');
+	const before = Number(await gain.getAttribute("aria-valuenow"));
+	await gain.focus();
+	await page.keyboard.press(before <= 50 ? "PageUp" : "PageDown");
+	await expect(gain).toHaveClass(/changed/, { timeout: 5_000 });
+	await expect(page.locator("#readout")).toHaveClass(/changed/, { timeout: 5_000 });
+
+	await page.locator("#readout").click();
+	await expect(page.locator(".diff li")).toHaveCount(1);
+	await page.getByRole("button", { name: "Discard changes", exact: true }).click();
+	await idle();
+	// the question closes: its list of changes is out of date now
+	await expect(page.getByRole("dialog", { name: /changed, not saved/ })).toHaveCount(0);
+	await expect(page.locator(".knob.changed, .tog.changed, .pick.changed")).toHaveCount(0, { timeout: 5_000 });
+	await expect(gain).toHaveAttribute("aria-valuenow", String(before));
+	await expect(page.locator("#readout .rstate")).toHaveText("Saved");
+	// and it stays that way once the amp's reports have settled
+	await page.waitForTimeout(2000);
+	await expect(page.locator(".knob.changed")).toHaveCount(0);
+	await expect(current.locator(".dot")).toHaveCount(0);
 });
 
 test("a preset survives export, import and a save onto its own slot", async () => {

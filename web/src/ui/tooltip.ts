@@ -47,6 +47,7 @@ export function installTooltips(): void {
 	document.addEventListener("pointerdown", (event) => {
 		if (event.pointerType === "mouse") return hide();
 		const target = tipTarget(event);
+		if (target?.closest(".knob")) return; // holding a knob turns it
 		clearTimeout(showTimer);
 		if (target) showTimer = window.setTimeout(() => show(target), 300);
 	});

@@ -67,6 +67,34 @@ function firmwareText(version: number): string {
 	return `${version >>> 24}.${String((version >>> 16) & 0xff).padStart(2, "0")}`;
 }
 
+/** Ask the amp what it is: its model, and its firmware. */
+async function introduce(session: Session): Promise<AmpInfo> {
+	await session.hello();
+	const version = await session.firmware();
+	const model = deviceOf(await session.identify()) === catalyst60.file.device;
+	return {
+		model,
+		firmware: version === null ? null : firmwareText(version),
+		tested: model && version === catalyst60.file.deviceVersion,
+	};
+}
+
+/**
+ * Ask an amp what it is, before connecting to it: its model and firmware, and whether that is what this
+ * library was tested on. Reads and changes nothing else. Throws if the amp does not answer.
+ */
+export async function probe(transport: Transport, options: { timeoutMs?: number } = {}): Promise<AmpInfo> {
+	const session = new Session(
+		transport,
+		options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs },
+	);
+	try {
+		return await introduce(session);
+	} finally {
+		session.close();
+	}
+}
+
 const RECALL_SETTLE_MS = 250;
 
 /** Presets 1A ... 6B, in the amp's order (index 1-12). */
@@ -126,15 +154,7 @@ export class Amp {
 
 	/** Introduce ourselves, read the amp's whole state, and start following its changes. */
 	async connect(): Promise<void> {
-		await this.session.hello();
-		const version = await this.session.firmware();
-		if (!this.session.identity) await sleep(200); // the standard identity reply can come second
-		const model = deviceOf(this.session.identity) === catalyst60.file.device;
-		this.info = {
-			model,
-			firmware: version === null ? null : firmwareText(version),
-			tested: model && version === catalyst60.file.deviceVersion,
-		};
+		this.info = await introduce(this.session);
 		await this.refresh();
 		this.#timer = setInterval(() => void this.#keepAlive(), Math.max(50, this.#keepAliveMs / 4));
 	}

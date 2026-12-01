@@ -133,6 +133,20 @@ function AskSheet({ question, close }: { question: AskState; close: () => void }
 						<p key={line} class={line.startsWith("!") ? "warn" : "hint"}>
 							{line.replace(/^!/, "")}
 						</p>
+					) : "changes" in line ? (
+						<ul key="changes" class="diff" aria-label="Changes">
+							{line.changes.map((change) => (
+								<li key={change.label}>
+									<span class="dlabel">{change.label}</span>
+									<span class="dwas">
+										<span aria-hidden="true">−</span> {change.was}
+									</span>
+									<span class="dnow">
+										<span aria-hidden="true">+</span> {change.now}
+									</span>
+								</li>
+							))}
+						</ul>
 					) : (
 						<div key="rows" class="slots">
 							{line.map(([slot, name]) => (
@@ -148,13 +162,13 @@ function AskSheet({ question, close }: { question: AskState; close: () => void }
 					{question.first && (
 						<button class="btn" type="button" disabled={question.busy} onClick={() => confirmAsk("first")}>
 							{question.busy && question.step === "first"
-								? `${question.first.working} ${question.done} of 12…`
+								? `${question.first.working}${question.done ? ` ${question.done} of 12` : ""}…`
 								: question.first.action}
 						</button>
 					)}
 					<button class="apply" type="button" disabled={question.busy} onClick={() => confirmAsk()}>
 						{question.busy && question.step !== "first"
-							? `${question.working} ${question.done} of 12…`
+							? `${question.working}${question.done ? ` ${question.done} of 12` : ""}…`
 							: question.action}
 					</button>
 				</div>

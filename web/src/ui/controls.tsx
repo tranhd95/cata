@@ -148,6 +148,50 @@ export function Route({ slot }: { slot: Slot }) {
 	);
 }
 
+/** On/off as a big button: filled in the section's colour while on. */
+export function Power({ k }: { k: Key }) {
+	const ui = useUi();
+	const { snap } = ui;
+	const value = valueAt(snap, k);
+	return (
+		<button
+			class={`power${savedValue(ui, k) === undefined ? "" : " changed"}`}
+			type="button"
+			role="switch"
+			data-key={k}
+			aria-checked={checked(value)}
+			aria-label={fullLabel(snap, k)}
+			onClick={() => setValue(k, !value)}
+		>
+			<Icon name="power" size={20} />
+			<span>{value === undefined ? "?" : value ? "On" : "Off"}</span>
+		</button>
+	);
+}
+
+/** Before or after the amp, both shown, the current one picked. */
+export function Position({ slot }: { slot: Slot }) {
+	const ui = useUi();
+	const { snap } = ui;
+	const k = slot === "fx1" ? "fx1Post" : "fx2Post";
+	const post = valueAt(snap, k);
+	const changed = savedValue(ui, k) !== undefined;
+	return (
+		<div class={`position${changed ? " changed" : ""}`} role="group" aria-label={`${SECTION[slot]} position`}>
+			{[false, true].map((after) => (
+				<button
+					key={String(after)}
+					type="button"
+					aria-pressed={post === after}
+					onClick={() => setValue(k, after)}
+				>
+					{after ? "After amp" : "Before amp"}
+				</button>
+			))}
+		</div>
+	);
+}
+
 /** On/off as a footswitch with a light, like the pedal it stands for. */
 export function Stomp({ k }: { k: Key }) {
 	const ui = useUi();
