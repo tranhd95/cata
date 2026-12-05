@@ -25,8 +25,8 @@ pnpm test:browsers  # the page in Chromium, Firefox and WebKit
 pnpm test:amp       # the page on a real amp. CAUTION: it writes presets. Read docs/testing.md first
 ```
 
-- To use a simulated amp, open <http://localhost:5173/?sim>. See
-  [docs/testing.md](../docs/testing.md#the-simulated-amp).
+- To use the demo amp, open <http://localhost:5173/?demo>. To connect to it from the start screen, open
+  `?sim`. See [docs/testing.md](../docs/testing.md#the-simulated-amp).
 - To pair a real phone with the dev server, use `pnpm dev:pair`. The pairing link then contains the
   network address of this computer, not `localhost`.
 - To host the page, read [docs/hosting.md](../docs/hosting.md).
@@ -44,7 +44,8 @@ tools. Keep it so: use a function of the browser before you add a package.
 | `src/device.ts`      | The amp for the page: connect, set, save, files                                     |
 | `src/pair/`          | Pairing: the WebRTC link, the side of the computer, the remote amp of the phone     |
 | `src/qr.ts`          | QR codes for the pairing link                                                       |
-| `src/dev/simAmp.ts`  | The simulated amp. Only in the dev server; not in the production build              |
+| `src/demo.ts`        | The demo (`?demo`) and the simulated amp for tests (`?sim`)                         |
+| `src/simAmp.ts`      | The simulated amp. A separate file of the build, loaded only in these modes         |
 | `src/ui/store.ts`    | The state of the page, and the actions that change it                               |
 | `src/ui/manager.ts`  | The preset manager: drafts, the library, when to read and when to write             |
 | `src/ui/storage.ts`  | The library and the drafts in the database of the browser (IndexedDB)               |

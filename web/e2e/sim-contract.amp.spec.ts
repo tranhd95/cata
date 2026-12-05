@@ -1,4 +1,4 @@
-// What the simulated amp (src/dev/simAmp.ts) assumes about the real one, checked on the real one.
+// What the simulated amp (src/simAmp.ts) assumes about the real one, checked on the real one.
 // Nothing is saved to a preset: changes are live only and are discarded. The test plays preset 1A on the
 // way, and at the end goes back to the preset (or Manual sound) that was playing before.
 

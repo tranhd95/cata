@@ -1,56 +1,133 @@
 # Hosting
 
-This document tells you how to put Cata on a server. You do not need a server to use Cata on your own
-computer: `pnpm dev` is sufficient. See the [quick start](../README.md#quick-start).
+This document tells you why and how to put Cata on a server. You do not need a server to use Cata on
+your own computer: `pnpm dev` is sufficient. See the [quick start](../README.md#quick-start).
+
+## Why host Cata
+
+The browser communicates with the amp directly, over USB. The server never touches the amp, the presets
+or the library. It does only two things:
+
+- It sends the files of the page.
+- When you pair a phone, it passes two messages between the phone and the computer. After that, the two
+  devices communicate directly.
+
+Host Cata if you want to:
+
+- Open Cata on a computer without Node.js, pnpm and a copy of the repository.
+- Pair a phone without `pnpm dev:pair` on your computer.
+- Install Cata as an app.
+- Let other people, for example your band, use your copy.
 
 ## Requirements
 
-- **HTTPS.** Browsers give Web MIDI, the camera and app installation only to secure sites. `localhost`
-  counts as secure. All other addresses need HTTPS.
-- **Node 22** for the pairing server. The page itself is static files.
-- **One server process.** The pairing server keeps the pairing rooms in memory. Do not run more than
-  one process behind a load balancer.
+- **HTTPS and a domain name.** Browsers allow Web MIDI and app installation only on HTTPS sites and on
+  `localhost`. A domain name that points to the server lets the proxy get a trusted certificate.
+- **Docker, or Node.js 22.**
+- **One server process.** The server keeps the pairing messages in memory. Do not run more than one
+  process.
 
-## Build
+> [!NOTE]
+> A server that only your local network can reach cannot easily get a certificate that phones trust.
+> Use a domain name, or use `pnpm dev` on the computer that is connected to the amp.
 
-In the top folder:
+## The server
+
+[`web/server/serve.ts`](../web/server/serve.ts) is a small Node.js server with no packages. It serves
+the built page (`web/dist/`) and the pairing messages (`/pair`).
+
+| Setting       | Default | Effect                                                       |
+| ------------- | ------- | ------------------------------------------------------------ |
+| `PORT`        | `8080`  | The port of the server                                       |
+| `TRUST_PROXY` | not set | Set it to `1` behind a proxy. Do not set it without a proxy. |
+
+**Why `TRUST_PROXY`?** The server accepts only ten wrong six-digit codes from one address in ten
+minutes. Behind a proxy, all requests come from the address of the proxy. Thus one person who types
+wrong codes would stop typed codes for all people. With `TRUST_PROXY=1`, the server reads the address of
+the client from the `X-Forwarded-For` header that the proxy adds. Without a proxy, a client could write
+a false address in that header, so the setting is off by default.
+
+## Recipe: Docker and Caddy
+
+[Caddy](https://caddyserver.com/) is a web server that gets HTTPS certificates automatically. This
+recipe runs Cata and Caddy with Docker Compose.
+
+1. Point your domain name (for example `cata.example.com`) to the server.
+2. Open the ports 80 and 443 on the server.
+3. Make a folder on the server. Put these two files in it:
+
+   `compose.yaml`:
+
+   ```yaml
+   services:
+     cata:
+       build: https://github.com/tranhd95/cata.git#main
+       environment:
+         TRUST_PROXY: "1"
+       restart: unless-stopped
+     caddy:
+       image: caddy:2
+       ports:
+         - "80:80"
+         - "443:443"
+         - "443:443/udp"
+       volumes:
+         - ./Caddyfile:/etc/caddy/Caddyfile:ro
+         - caddy-data:/data
+       restart: unless-stopped
+   volumes:
+     caddy-data:
+   ```
+
+   `Caddyfile` (use your domain name):
+
+   ```caddyfile
+   cata.example.com {
+   	reverse_proxy cata:8080
+   }
+   ```
+
+4. In the folder, start the two services:
+
+   ```sh
+   docker compose up -d
+   ```
+
+5. Open `https://cata.example.com`. Caddy gets the certificate when the first request arrives.
+
+To update Cata to the latest version:
+
+```sh
+docker compose build --pull cata
+docker compose up -d
+```
+
+## A different proxy
+
+You can use a different proxy, for example nginx or Traefik. The proxy must:
+
+1. Serve HTTPS.
+2. Send all paths to the server, also `/pair`.
+3. Wait at least 30 seconds for a response. A pairing request can wait 25 seconds for the other device.
+4. Add the address of the client to `X-Forwarded-For`. Most proxies do this. Then set `TRUST_PROXY=1`.
+
+## Without Docker
+
+In the top folder of the repository:
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm build
-```
-
-The page goes to `web/dist/`.
-
-## Serve
-
-`web/server/serve.ts` is a small server with no packages. It serves `web/dist/` and the pairing
-messages under `/pair`.
-
-```sh
 cd web
-PORT=8080 pnpm serve
+TRUST_PROXY=1 PORT=8080 pnpm serve
 ```
 
-Put a reverse proxy with HTTPS in front of it, and send all requests to it. If the proxy sets the
-`X-Forwarded-For` header, set `TRUST_PROXY=1`.
-
-| Variable      | Default | Effect                                                                                                                                               |
-| ------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`        | `8080`  | The port of the server                                                                                                                               |
-| `TRUST_PROXY` | not set | Set to `1` behind a proxy. The limit on wrong pairing codes then uses the address of the phone from `X-Forwarded-For`, not the address of the proxy. |
-
-> [!CAUTION]
-> Do not set `TRUST_PROXY` without a proxy. A client can then send a false address and try an
-> unlimited quantity of pairing codes.
-
-The server sends the files in `assets/` with a cache time of one year, because their names contain a
-hash. It sends all other files with `Cache-Control: no-cache`.
+Put a proxy with HTTPS in front of it. With Caddy, the `Caddyfile` contains
+`reverse_proxy localhost:8080`.
 
 ## Static hosting
 
-You can also put `web/dist/` on a static host. Then send the requests to `/pair` to `serve.ts`, or to a
-server that uses `web/server/signal.ts`. Without `/pair`, all functions of the page operate, but you
-cannot pair a phone.
+You can also put `web/dist/` on a static host. Then send the requests to `/pair` to `serve.ts`.
+Without `/pair`, all functions of the page operate, but you cannot pair a phone.
 
 The page uses no external sites: no CDN, no fonts from other servers and no analytics.

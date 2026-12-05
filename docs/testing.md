@@ -29,12 +29,18 @@ push.
 
 ## The simulated amp
 
-The dev server has a simulated Catalyst 60 ([`web/src/dev/simAmp.ts`](../web/src/dev/simAmp.ts)). It
-answers like the real amp and has twelve presets. It is not in the production build.
+Cata has a simulated Catalyst 60 ([`web/src/simAmp.ts`](../web/src/simAmp.ts)). It answers like the
+real amp and has twelve presets. It never uses Web MIDI, so it operates in all browsers. It keeps its
+drafts and library apart from the real ones.
 
-1. Start the dev server: `pnpm dev`.
-2. Open <http://localhost:5173/?sim>.
-3. Click **Catalyst 60 (simulated)** on the start screen.
+You can open it in two modes ([`web/src/demo.ts`](../web/src/demo.ts)):
+
+| Address | Builds              | Effect                                                                                                          |
+| ------- | ------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `?demo` | All                 | The demo. The page connects to the simulated amp at once.                                                       |
+| `?sim`  | The dev server only | The simulated amp shows on the start screen like a real amp. Click it to connect. The page tests use this mode. |
+
+The build loads the simulated amp as a separate file, only in these two modes.
 
 In the browser console, you can operate the simulated amp:
 
@@ -45,7 +51,8 @@ In the browser console, you can operate the simulated amp:
 | `simAmp.plug()`           | Connect the USB cable again    |
 | `simAmp.reset()`          | Put the factory presets back   |
 
-The simulated amp keeps its presets in the `localStorage` of the browser.
+Like the real amp, the simulated amp keeps its presets and its current sound when the page loads again.
+It keeps them in the `localStorage` of the browser.
 
 ## Page tests
 
@@ -124,7 +131,7 @@ CI does not run the amp tests.
 ## Real phones
 
 Emulated phones do not show all problems, mostly on iPhone. Before a release, do this checklist on a
-real iPhone and a real Android phone. Use the same Wi-Fi network as the computer with the amp.
+real iPhone and a real Android phone. Use the same Wi-Fi network as the connected computer.
 
 1. Pair with the QR code. Then pair again with the six digits. Use Chrome or Edge on the computer. On
    the phone, do this one time in its usual browser and one time in Firefox.

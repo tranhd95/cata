@@ -1,9 +1,10 @@
 // The way in, while this page has no amp: connect by USB or pair with a computer that has one.
-// On phones or browsers without Web MIDI, phone pairing leads automatically.
+// On phones or browsers without Web MIDI, phone pairing leads automatically. Without an amp, the demo.
 
 import { type AmpInfo, TESTED } from "cata-core";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { demo, openDemo, simulated } from "../demo.ts";
 import { remote } from "../device.ts";
 import { useDialogFocus } from "./focus.ts";
 import { Icon } from "./Icon.tsx";
@@ -26,8 +27,7 @@ window.addEventListener("cata:welcome-closed", () => {
 export const openStart = () => set(true);
 export const closeStart = () => set(false);
 
-/** The simulated amp (dev server, ?sim) needs no Web MIDI, so it works in every browser. */
-const simulated = import.meta.env.DEV && new URLSearchParams(location.search).has("sim");
+/** The simulated amp (demo.ts) needs no Web MIDI, so it works in every browser. */
 const hasMidi = () => simulated || "requestMIDIAccess" in navigator;
 
 function Half(props: {
@@ -224,6 +224,15 @@ export function Start() {
 						<img src="/icon.svg" alt="" width="30" height="30" />
 						How do you want to start?
 					</h2>
+					<button
+						type="button"
+						class="toast-close sheet-close"
+						aria-label="Close"
+						data-no-autofocus
+						onClick={() => set(false)}
+					>
+						<Icon name="close" size={18} />
+					</button>
 				</header>
 				<div class={`halves${phoneFirst ? " phone-first" : ""}`}>
 					{phoneFirst ? <PairHalf /> : <ConnectHalf />}
@@ -232,11 +241,20 @@ export function Start() {
 					</div>
 					{phoneFirst ? <ConnectHalf /> : <PairHalf />}
 				</div>
-				<div class="startfoot">
-					<button class="linkbtn" type="button" onClick={() => set(false)}>
-						Look around first
-					</button>
-				</div>
+				{!demo && (
+					<div class="startfoot">
+						<p>
+							<b>No amp at hand?</b>
+							<span class="long">
+								{" "}
+								Turn the knobs of a simulated Catalyst 60. Nothing goes to a real amp.
+							</span>
+						</p>
+						<button class="btn" type="button" onClick={() => openDemo(true)}>
+							Try a demo amp
+						</button>
+					</div>
+				)}
 			</div>
 		</div>
 	);

@@ -26,7 +26,10 @@ async function phone(browser: Browser, url = "/"): Promise<Page> {
 /** Open the pairing dialog on the computer; the link in its QR code, and its six-digit code. */
 async function startPairing(computer: Page): Promise<{ link: string; code: string }> {
 	await computer.goto("/");
-	await computer.getByRole("button", { name: "Look around first" }).click();
+	await computer
+		.getByRole("dialog", { name: "How do you want to start?" })
+		.getByRole("button", { name: "Close", exact: true })
+		.click();
 	return pairAgain(computer);
 }
 
@@ -171,7 +174,10 @@ test("a phone pairs by typing the six digits; a reload of the computer's tab kee
 	await computer.reload();
 	await expect(computer.locator("#pair")).toContainText("Android phone paired", { timeout: 20_000 });
 	await expect(handset.locator(".pairsheet")).toHaveCount(0);
-	await computer.getByRole("button", { name: "Look around first" }).click(); // the amp would be connected here
+	await computer
+		.getByRole("dialog", { name: "How do you want to start?" })
+		.getByRole("button", { name: "Close", exact: true })
+		.click(); // the amp would be connected here
 
 	// after unpairing, the phone pairs again with a new typed code
 	await computer.locator("#pair").click();

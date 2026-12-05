@@ -1,0 +1,13 @@
+# Only the sources go into the build: no installed packages, builds, test output or local files.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+.git
+.github
+.impeccable
+web/.impeccable
+web/e2e/.results
+web/e2e/.from-amp
+web/test-results
+docs
+*.cmd

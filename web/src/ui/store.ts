@@ -16,6 +16,7 @@ import {
 	ValueType,
 } from "cata-core";
 import { useEffect, useState } from "preact/hooks";
+import { demo } from "../demo.ts";
 import { device, remote, type Section, type Snapshot } from "../device.ts";
 import { type FoundAmp, probeAmp, watchAmps } from "../webmidi.ts";
 import { slotWritten } from "./manager.ts";
@@ -573,6 +574,13 @@ function askAmps(amps: FoundAmp[] | null): void {
 	const here = new Set(amps?.map((amp) => amp.id));
 	for (const id of [...asked]) if (!here.has(id)) asked.delete(id); // unplugged: ask again next time
 	if (!amps || device.connected || ui.snap.midi.state === "connecting") return;
+	if (demo) {
+		// The demo connects at once (main.tsx). Asking at the same time would mix the two conversations,
+		// and the simulated amp always says the same: the tested model and firmware.
+		const info: AmpInfo = { model: true, firmware: TESTED.firmware, tested: true };
+		update({ ampInfo: Object.fromEntries(amps.map((amp) => [amp.id, info])) });
+		return;
+	}
 	for (const amp of amps) {
 		if (asked.has(amp.id)) continue;
 		asked.add(amp.id);

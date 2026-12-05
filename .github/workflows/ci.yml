@@ -53,3 +53,18 @@ jobs:
           name: results-${{ matrix.browser }}
           path: web/e2e/.results/
           retention-days: 7
+
+  # The image from the Dockerfile: it builds, it starts, and it serves the page and the pairing messages.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t cata .
+      - run: docker run -d --name cata -p 8080:8080 cata
+      - name: Check the page and pairing
+        run: |
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:8080/ && break; sleep 1; done
+          curl -fsS http://localhost:8080/ | grep -q "<title>Cata</title>"
+          curl -fsS -X POST -H "content-type: application/json" -d "{}" http://localhost:8080/pair | grep -q '"code"'
+      - if: failure()
+        run: docker logs cata

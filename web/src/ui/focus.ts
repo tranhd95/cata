@@ -13,7 +13,10 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, active: boole
 		const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		const container = ref.current;
 		if (container && !container.contains(document.activeElement)) {
-			const first = container.querySelector<HTMLElement>(FOCUSABLE);
+			// The first control, but not a close button marked data-no-autofocus: the main action comes first.
+			const first = [...container.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
+				(el) => !el.hasAttribute("data-no-autofocus"),
+			);
 			(first ?? container).focus();
 		}
 		const onKeyDown = (event: KeyboardEvent) => {

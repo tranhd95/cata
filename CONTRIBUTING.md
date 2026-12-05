@@ -35,8 +35,9 @@ pnpm install     # all the packages, and the git hooks
 pnpm dev         # build the core, then start the editor at http://localhost:5173
 ```
 
-You do not need an amp. Open <http://localhost:5173/?sim> to use a simulated amp. See
-[docs/testing.md](docs/testing.md).
+You do not need an amp. Open <http://localhost:5173/?demo> to use the demo amp, or
+<http://localhost:5173/?sim> to connect to it from the start screen. See
+[docs/testing.md](docs/testing.md#the-simulated-amp).
 
 ## Make a change
 
@@ -93,18 +94,18 @@ and short, clear sentences help them.
 
 Use these words:
 
-| Word          | Meaning                                                                   |
-| ------------- | ------------------------------------------------------------------------- |
-| amp           | The Catalyst amplifier                                                    |
-| computer      | The device that has the USB connection to the amp                         |
-| phone         | A device that controls the amp through the computer (a phone or a tablet) |
-| preset        | One of the twelve stored sounds, 1A to 6B                                 |
-| Manual        | The mode where the amp plays the positions of its own knobs               |
-| draft         | Changes to a preset that are not saved on the amp                         |
-| library       | Presets that Cata keeps in the browser, not on the amp                    |
-| set           | All twelve presets in one file (`.catl6a`)                                |
-| pair, unpair  | Connect a phone to the computer, and stop that connection                 |
-| Catalyst Edit | The editor program from Line 6                                            |
+| Word          | Meaning                                                                              |
+| ------------- | ------------------------------------------------------------------------------------ |
+| amp           | The Catalyst amplifier                                                               |
+| computer      | The device that is connected to the amp with a USB cable                             |
+| phone         | A phone or tablet that controls the amp through the computer, also an iPhone or iPad |
+| preset        | One of the twelve stored sounds, 1A to 6B                                            |
+| Manual        | The mode where the amp plays the positions of its own knobs                          |
+| draft         | Changes to a preset that are not saved on the amp                                    |
+| library       | Presets that Cata keeps in the browser, not on the amp                               |
+| set           | All twelve presets in one file (`.catl6a`)                                           |
+| pair, unpair  | Connect a phone to the computer, and stop that connection                            |
+| Catalyst Edit | The editor program from Line 6                                                       |
 
 ## License
 

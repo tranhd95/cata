@@ -1,4 +1,4 @@
-// The page connected to the simulated amp (src/dev/simAmp.ts, dev server only, opened with ?sim).
+// The page connected to the simulated amp (src/simAmp.ts, opened with ?sim).
 // Covers what needs a connected amp without one plugged in: edits, drafts, saving, discarding, a knob
 // turned on the amp, and the cable pulled.
 

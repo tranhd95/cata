@@ -3,6 +3,7 @@
 This guide tells you how to use Cata with a Line 6 Catalyst 60.
 
 - [Before you start](#before-you-start)
+- [Try the demo amp](#try-the-demo-amp)
 - [Connect the amp](#connect-the-amp)
 - [Change the sound](#change-the-sound)
 - [Presets and drafts](#presets-and-drafts)
@@ -20,13 +21,34 @@ You need:
 - A Catalyst 60 with firmware 2.02. Cata can operate with a different model or firmware, but it is not
   tested on them.
 - A USB cable.
-- A computer with Chrome or Edge. Safari and the browsers on iPhone and iPad have no Web MIDI. On these
-  devices, use Cata as a [phone remote](#use-a-phone-as-a-remote).
+- A computer with Chrome or Edge. This computer connects to the amp with the USB cable.
+- Optional: a phone or tablet to use as a [paired remote](#use-a-phone-as-a-remote). iPhone and iPad
+  are supported in this mode.
+
+> [!NOTE]
+> Safari, and all browsers on iPhone and iPad, cannot connect to the amp directly, because they have
+> no Web MIDI. Pair them with a connected computer to control the amp.
 
 > [!IMPORTANT]
 > **Use one editor at a time.** The amp serves one editor. Before you connect, close Catalyst Edit,
 > other tabs of Cata and other programs that use the amp. Two editors at the same time give wrong
 > values.
+
+## Try the demo amp
+
+You can try Cata without an amp. The demo uses a simulated Catalyst 60 that runs in your browser. It
+operates in all browsers, also on iPhone and iPad.
+
+1. Open Cata.
+2. On the start screen, click **Try a demo amp**.
+
+Cata connects to the simulated amp at once. The controls, presets, drafts, library and files operate as
+with a real amp.
+
+- Nothing in the demo goes to a real amp. The demo keeps its presets, drafts and library apart from the
+  real ones.
+- To stop the demo, click **Leave the demo**.
+- To open the demo from a link, add `?demo` to the address of Cata.
 
 ## Connect the amp
 
@@ -118,12 +140,13 @@ for each preset. You hear each preset while Cata reads it.
 
 ## Use a phone as a remote
 
-The computer keeps the USB connection to the amp. The phone controls the amp through the computer.
-The phone can do all the things that the page on the computer can do.
+The computer keeps the USB connection to the amp. The phone or tablet controls the amp through the
+computer. This also operates on iPhone and iPad. The phone can do all the things that the page on the
+computer can do.
 
 1. On the computer, connect the amp.
 2. On the computer, click **Pair a phone**. Cata shows a QR code and a six-digit code.
-3. On the phone, scan the QR code with the camera. As an alternative, open Cata on the phone, select
+3. On the phone, scan the QR code. As an alternative, open Cata on the phone, select
    **Pair with a computer** and type the six digits.
 4. Keep the tab of Cata open on the computer.
 
@@ -137,9 +160,6 @@ connection goes directly between the two browsers. No server relays it.
   computer must stay open.
 - To stop the connection, click **Unpair** on the phone or on the computer.
 
-To scan the code in the page, Cata needs HTTPS and a browser with a barcode reader, for example Chrome.
-The camera app of the phone operates in all cases.
-
 ## Install Cata as an app
 
 When Cata comes from a site that uses HTTPS, Chrome can install it as an app. On Android, the app then
@@ -152,7 +172,8 @@ opens full screen from the home screen.
 - The amp must load a preset to read it. Thus you hear each preset when Cata saves a set.
 - Some units are different from Catalyst Edit. The delay time is in milliseconds, where Catalyst Edit
   shows seconds. Some settings stay in percent.
-- Safari and all browsers on iPhone and iPad cannot connect to the amp. They can only be a phone remote.
+- Safari, and all browsers on iPhone and iPad, can control the amp only in paired mode. They have no
+  Web MIDI.
 
 ## Problems and solutions
 

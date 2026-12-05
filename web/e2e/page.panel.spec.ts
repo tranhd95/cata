@@ -50,7 +50,10 @@ test("a first visit shows the welcome; “Don't show this again” keeps it clos
 	await expect(page.locator("#status")).toHaveText("Not connected");
 	await expect(welcome).toHaveCount(0);
 	// the footer opens it again
-	await page.getByRole("button", { name: "Look around first" }).click();
+	await page
+		.getByRole("dialog", { name: "How do you want to start?" })
+		.getByRole("button", { name: "Close", exact: true })
+		.click();
 	await page.getByRole("button", { name: "About and tips" }).click();
 	await expect(welcome).toBeVisible();
 	await page.context().close();
@@ -62,7 +65,7 @@ test("without an amp, the start sheet offers both ways in; Connect opens it agai
 	await expect(start.getByRole("region", { name: "Connect the amp" })).toBeVisible();
 	await expect(start.getByRole("region", { name: "Pair with a computer" })).toBeVisible();
 	await expect(start.getByLabel("Code from the computer")).toBeVisible();
-	await start.getByRole("button", { name: "Look around first" }).click();
+	await start.getByRole("button", { name: "Close", exact: true }).click();
 	await expect(start).toHaveCount(0);
 	await page.locator("#read").click();
 	await expect(start).toBeVisible();

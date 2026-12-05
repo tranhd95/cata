@@ -69,9 +69,13 @@ function newCode(): string {
 
 const newId = () => randomBytes(16).toString("hex");
 
+/**
+ * Where a request comes from. Behind a proxy (TRUST_PROXY), the last address in X-Forwarded-For: the one the
+ * proxy added. The addresses before it come from the client, which can write anything there.
+ */
 function address(req: IncomingMessage): string {
-	const forwarded = process.env.TRUST_PROXY ? String(req.headers["x-forwarded-for"] ?? "").split(",")[0] : "";
-	return forwarded?.trim() || req.socket.remoteAddress || "?";
+	const forwarded = process.env.TRUST_PROXY ? String(req.headers["x-forwarded-for"] ?? "") : "";
+	return forwarded.split(",").pop()?.trim() || req.socket.remoteAddress || "?";
 }
 
 /** Answer, and report the request as handled. */

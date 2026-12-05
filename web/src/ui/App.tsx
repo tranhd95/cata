@@ -1,5 +1,6 @@
 import { TESTED } from "cata-core";
 import { useEffect, useState } from "preact/hooks";
+import { demo, openDemo } from "../demo.ts";
 import { remote } from "../device.ts";
 import { usePairHost } from "../pair/host.ts";
 import { Cards } from "./Cards.tsx";
@@ -232,6 +233,21 @@ const MANUAL_NOTE_KEY = "cata.manual-note.closed";
  * In Manual the amp plays its panel knobs, but a change sent from here takes over that setting until
  * the knob on the amp is turned again. So the page and the panel can differ, and the page is right.
  */
+/** In the demo: say so, all the time, and offer the way out. */
+function DemoNote() {
+	if (!demo) return null;
+	return (
+		<div id="demo-note" class="banner note" role="note">
+			<span class="toast-text">
+				Demo: a simulated Catalyst 60 in this browser. Nothing here goes to a real amp.
+			</span>
+			<button class="btn" type="button" onClick={() => openDemo(false)}>
+				Leave the demo
+			</button>
+		</div>
+	);
+}
+
 function ManualNote() {
 	const { snap } = useUi();
 	const [closed, setClosed] = useState(() => localStorage.getItem(MANUAL_NOTE_KEY) === "1");
@@ -378,6 +394,7 @@ export function App() {
 					</div>
 				)}
 
+				<DemoNote />
 				<ManualNote />
 
 				{risk && (

@@ -2,11 +2,17 @@
 
 Cata is an unofficial editor for the Line 6 Catalyst 60 guitar amp. It runs in a web browser and
 connects to the amp over USB with Web MIDI. You do not install a program, and you do not make an
-account. A phone on the same Wi-Fi network can control the amp through the computer.
+account. A phone or tablet on the same Wi-Fi network, also an iPhone or iPad, can control the amp
+through the connected computer.
 
 > [!IMPORTANT]
 > Cata is not affiliated with, endorsed by or supported by Line 6 or Yamaha Guitar Group. Cata is
 > tested only on a Catalyst 60 with firmware 2.02. Use it at your own risk.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/desktop-dark.png">
+  <img src="docs/images/desktop-light.png" alt="Cata on a computer, connected to the simulated amp. The presets are at the left. The signal chain is at the top. The amp and effect controls are below it.">
+</picture>
 
 ## Features
 
@@ -19,17 +25,29 @@ account. A phone on the same Wi-Fi network can control the amp through the compu
 - **Preset manager.** Rename, copy, move and swap presets. Save or discard all changes in one step.
 - **Library.** Keep presets in the browser that are not on the amp.
 - **Catalyst Edit files.** Open and save one preset (`.catl6p`) or a set of twelve (`.catl6a`).
-- **Phone remote.** Pair a phone with a QR code or a six-digit code. The phone gets the full page.
+- **Phone remote.** Pair a phone or tablet, also an iPhone or iPad, with a QR code or a six-digit code.
+  It gets the full page.
+- **Demo amp.** Try Cata without an amp, in all browsers, with a simulated Catalyst 60.
 - **Installable.** Install Cata as an app from a site that uses HTTPS.
 
 ## Browser support
 
-| Browser                                    | On the computer with the amp | On a paired phone |
-| ------------------------------------------ | ---------------------------- | ----------------- |
-| Chrome, Edge                               | Yes                          | Yes               |
-| Chrome on Android                          | Not tested                   | Yes               |
-| Firefox                                    | Not tested                   | Yes               |
-| Safari, and all browsers on iPhone or iPad | No: no Web MIDI              | Yes               |
+You can use Cata in two modes:
+
+- 🔌 **Connected:** the browser connects directly to the amp with a USB cable.
+- 📱 **Paired:** a phone or tablet controls the amp through the connected computer, over Wi-Fi.
+
+| Browser                       | 🔌 Connected  | 📱 Paired |
+| ----------------------------- | ------------ | -------- |
+| Chrome, Edge on a computer    | ✅ Yes        | ✅ Yes    |
+| Chrome on Android             | ❔ Not tested | ✅ Yes    |
+| Firefox                       | ❔ Not tested | ✅ Yes    |
+| Safari on a Mac               | ❌ No         | ✅ Yes    |
+| iPhone and iPad, all browsers | ❌ No         | ✅ Yes    |
+
+**iPhone and iPad are supported in paired mode.** Connect the amp to a computer with Chrome or Edge.
+Then pair the iPhone or iPad with that computer. iPhone, iPad and Safari cannot connect to the amp
+directly, because they have no Web MIDI.
 
 ## Quick start
 
@@ -50,7 +68,7 @@ Cata has no public site at this time. Run it on your computer:
 5. Open <http://localhost:5173> in Chrome or Edge.
 6. Click the amp on the start screen. Allow MIDI when the browser asks.
 
-You have no amp? Open <http://localhost:5173/?sim> to use a simulated amp.
+You have no amp? On the start screen, click **Try a demo amp**.
 
 ## Documentation
 
@@ -59,7 +77,7 @@ You have no amp? Open <http://localhost:5173/?sim> to use a simulated amp.
 | [User guide](docs/user-guide.md)     | Connect, edit, presets, files, phone remote, limits, problems     |
 | [Architecture](docs/architecture.md) | The packages, the transport, the amp's protocol, pairing          |
 | [Testing](docs/testing.md)           | Unit tests, the simulated amp, browser tests, tests on a real amp |
-| [Hosting](docs/hosting.md)           | Build Cata and serve it over HTTPS, with pairing                  |
+| [Hosting](docs/hosting.md)           | Why to host Cata, and a recipe with Docker and Caddy              |
 | [`cata-core`](core/README.md)        | The protocol library, for other programs                          |
 | [`cata-web`](web/README.md)          | The editor page: scripts and files                                |
 | [Contributing](CONTRIBUTING.md)      | Report a problem, prepare a change, rules, how to write text      |

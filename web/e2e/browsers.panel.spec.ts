@@ -5,7 +5,7 @@ import { phoneOf } from "./devices.ts";
 // What differs between browsers: one without Web MIDI (Safari, most phone browsers), and the page on a
 // phone in each engine.
 
-test("a browser without Web MIDI says so and still offers pairing and a look around", async ({ page }) => {
+test("a browser without Web MIDI says so and still offers pairing and the demo", async ({ page }) => {
 	const errors: string[] = [];
 	page.on("pageerror", (error) => errors.push(error.message));
 	await page.addInitScript(() => {
@@ -15,7 +15,8 @@ test("a browser without Web MIDI says so and still offers pairing and a look aro
 	const sheet = page.getByRole("dialog", { name: "How do you want to start?" });
 	await expect(sheet).toContainText("This browser has no Web MIDI.");
 	await expect(sheet.getByRole("textbox", { name: "Code from the computer" })).toBeVisible();
-	await sheet.getByRole("button", { name: "Look around first" }).click();
+	await expect(sheet.getByRole("button", { name: "Try a demo amp" })).toBeVisible();
+	await sheet.getByRole("button", { name: "Close", exact: true }).click();
 	await expect(sheet).toBeHidden();
 	await expect(page.locator("#status")).toHaveText("Not connected");
 	expect(errors).toEqual([]);

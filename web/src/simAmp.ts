@@ -1,10 +1,10 @@
-// A simulated Catalyst 60 for development: the app runs fully connected without the amp.
-// Dev server only. Open the page with ?sim (for example http://localhost:5173/?sim). The simulated amp
-// shows up as a found amp; Connect works as with the real one.
+// A simulated Catalyst 60: the page runs fully connected without the amp. It is the demo (?demo, in every
+// build) and the amp of the page tests (?sim, dev server only); see demo.ts. It is a separate chunk of
+// the build, loaded only in those two modes.
 //
 // It answers the same editor protocol as the amp: identity, version, get, set, the loaded preset,
-// recall, store, and preset names. It keeps twelve presets, in this browser's storage like the amp
-// keeps them; `simAmp.reset()` and a reload bring back the factory set.
+// recall, store, and preset names. Like the amp, it keeps its twelve presets and its current sound when
+// the page reloads (in this browser's storage); `simAmp.reset()` and a reload bring back the factory set.
 // In the console, `simAmp.turn("gain", 80)` turns a knob as if on the amp's own panel, and
 // `simAmp.unplug()` pulls the cable.
 
@@ -20,13 +20,11 @@ import {
 	type Transport,
 	unpack,
 } from "cata-core";
-import type { AmpPorts, FoundAmp } from "../webmidi.ts";
+import { simulated } from "./demo.ts";
+import type { AmpPorts, FoundAmp } from "./webmidi.ts";
 
 export const SIM_ID = "sim-catalyst-60";
 export const SIM_AMP: FoundAmp = { id: SIM_ID, name: "Catalyst 60 (simulated)" };
-
-/** True on the dev server when the page was opened with ?sim. */
-export const simOn: boolean = import.meta.env.DEV && new URLSearchParams(location.search).has("sim");
 
 const FIRMWARE = 0x02020000; // 2.02, the tested version
 const REPLY_MS = 4;
@@ -150,9 +148,14 @@ function presetValues(p: (typeof PRESETS)[number], index: number): Values {
 }
 
 const MEMORY_KEY = "cata.sim.presets";
+const KEEP_MS = 300;
 interface Memory {
 	slots: [number, number][][];
 	names: string[];
+	/** The current sound, as the amp keeps it while it is on: preset, name and values. */
+	current?: number;
+	name?: string | null;
+	values?: [number, number][];
 }
 
 /** The presets saved in an earlier visit, if any. */
@@ -165,11 +168,13 @@ function stored(): Memory | null {
 	}
 }
 
+const memory = stored();
+
 class SimulatedAmp {
-	readonly slots: Values[] = stored()?.slots.map((pairs) => new Map(pairs)) ?? PRESETS.map(presetValues);
-	readonly names: string[] = stored()?.names ?? PRESETS.map((p, i) => `${PRESET_SLOTS[i]} ${p.name}`);
+	readonly slots: Values[] = memory?.slots.map((pairs) => new Map(pairs)) ?? PRESETS.map(presetValues);
+	readonly names: string[] = memory?.names ?? PRESETS.map((p, i) => `${PRESET_SLOTS[i]} ${p.name}`);
 	/** What the amp is set to now. Starts on preset 1A. */
-	values: Values = new Map(this.slots[0]);
+	values: Values = new Map(memory?.values ?? this.slots[0]);
 	/** Global settings live outside presets. */
 	readonly global: Values = new Map([
 		[catalyst60.global.TempoMs.id, 500],
@@ -181,9 +186,10 @@ class SimulatedAmp {
 	 * then replaces the setting until that knob is turned again, as on the real amp.
 	 */
 	readonly panel: Values = new Map();
-	current = 1;
-	currentName: string | null = null;
+	current = memory?.current ?? 1;
+	currentName: string | null = memory?.name ?? null;
 	plugged = true;
+	#keeping: ReturnType<typeof setTimeout> | null = null;
 	#listeners = new Set<(message: Uint8Array) => void>();
 	#unplugged = new Set<() => void>();
 	#pending: { channel: number; command: number } | null = null;
@@ -213,6 +219,7 @@ class SimulatedAmp {
 			const id = read(data, 0);
 			const value = read(data, 8);
 			(this.global.has(id) ? this.global : this.values).set(id, value);
+			this.#changed();
 			return this.#answer(0, u32(0), MODEL_IDS.has(id) ? MODEL_MS : REPLY_MS);
 		}
 		if (channel === 0 && command === 13) return this.#answer(0, u32(0, 2, this.current));
@@ -227,11 +234,13 @@ class SimulatedAmp {
 				this.current = value;
 			} else if (id === 1) {
 				this.current = value;
+				this.#changed();
 			}
 			return this.#answer(0, u32(0));
 		}
 		if (channel === 1 && command === 22) {
 			this.currentName = String.fromCharCode(...data.subarray(4, data.indexOf(0, 4)));
+			this.#changed();
 			return this.#answer(1, u32(0));
 		}
 		if (channel === 1 && command === 6) {
@@ -255,6 +264,7 @@ class SimulatedAmp {
 		const saved = this.slots[index - 1];
 		if (saved) this.values = new Map(saved);
 		if (index === 0) for (const [id, value] of this.panel) this.values.set(id, value);
+		this.#changed();
 	}
 
 	/** A main control sent as MIDI CC: store it, then announce it as the amp does. */
@@ -272,6 +282,7 @@ class SimulatedAmp {
 						: 0
 					: value;
 		this.values.set(entry.editor.id, stored);
+		this.#changed();
 		this.#emit(
 			frame(0, 0, join(u32(5, 12), u32(entry.editor.id, 2, stored))),
 			MODEL_IDS.has(entry.editor.id) ? MODEL_MS : REPLY_MS,
@@ -333,13 +344,28 @@ class SimulatedAmp {
 		const stored = param.kind === "knob" ? pct(value) : value;
 		this.panel.set(param.editor.id, stored);
 		this.values.set(param.editor.id, stored);
+		this.#changed();
 		this.#emit(frame(0, 0, join(u32(5, 12), u32(param.editor.id, 2, stored))));
 	}
 
-	/** Like the amp, keep the presets when the page reloads. */
+	/** Keep the current sound soon: a knob that turns sends many changes, and one write is enough. */
+	#changed(): void {
+		this.#keeping ??= setTimeout(() => {
+			this.#keeping = null;
+			this.#keep();
+		}, KEEP_MS);
+	}
+
+	/** Like the amp, keep the presets and the current sound when the page reloads. */
 	#keep(): void {
 		try {
-			const memory: Memory = { slots: this.slots.map((slot) => [...slot]), names: this.names };
+			const memory: Memory = {
+				slots: this.slots.map((slot) => [...slot]),
+				names: this.names,
+				current: this.current,
+				name: this.currentName,
+				values: [...this.values],
+			};
 			localStorage.setItem(MEMORY_KEY, JSON.stringify(memory));
 		} catch {
 			// storage blocked: the presets last until the page reloads
@@ -348,6 +374,8 @@ class SimulatedAmp {
 
 	/** Back to the twelve factory presets of the simulation. Reload the page afterwards. */
 	reset(): void {
+		if (this.#keeping) clearTimeout(this.#keeping);
+		this.#keeping = null;
 		localStorage.removeItem(MEMORY_KEY);
 	}
 
@@ -381,4 +409,4 @@ class SimulatedAmp {
 
 export const simAmp = new SimulatedAmp();
 
-if (simOn) (window as unknown as { simAmp: SimulatedAmp }).simAmp = simAmp;
+if (simulated) (window as unknown as { simAmp: SimulatedAmp }).simAmp = simAmp;

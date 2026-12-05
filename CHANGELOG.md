@@ -17,6 +17,6 @@ This file records the important changes to Cata. The format follows
 - Catalyst Edit files: one preset (`.catl6p`) and a set of twelve (`.catl6a`).
 - A phone remote: pair a phone with a QR code or a six-digit code, over WebRTC on the local network.
 - An installable app (PWA).
-- A simulated amp for development (`?sim`).
+- A demo amp: try Cata without an amp, in all browsers (`?demo`).
 - `cata-core`: a protocol library without platform code, for other programs.
 - Tests in Chromium, Firefox and WebKit, and tests on a real amp.

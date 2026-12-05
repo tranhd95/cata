@@ -2203,6 +2203,7 @@ body.offline .side [data-needs-amp] .btn {
 }
 
 .banner.note {
+	max-width: none; /* not the reading width of .note: a banner spans the page */
 	background: var(--accent-soft);
 	color: var(--ink);
 	font-weight: 500;
@@ -2644,10 +2645,41 @@ body.offline .side [data-needs-amp] .btn {
 }
 
 .startfoot {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 8px 16px;
 	padding: 12px 18px;
 	border-top: 1px solid var(--line);
 	background: var(--panel-2);
 	text-align: center;
+}
+
+.startfoot p {
+	margin: 0;
+	font-size: 13.5px;
+	color: var(--muted);
+}
+
+.startfoot p b {
+	color: var(--ink);
+}
+
+.sheet-close {
+	width: 40px;
+	height: 40px;
+}
+
+/* On a phone the sheet is tall: keep the demo offer to one row, so that its button stays in view. */
+@media (max-width: 560px) {
+	.startfoot {
+		flex-wrap: nowrap;
+	}
+
+	.startfoot .long {
+		display: none;
+	}
 }
 
 .amplist {
