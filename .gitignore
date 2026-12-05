@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+# test output, and the presets read from a real amp during `pnpm test:amp`
+web/e2e/.results/
+web/e2e/.from-amp/
+
+# personal helpers, kept out of the repository
+*.cmd

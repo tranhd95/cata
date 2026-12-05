@@ -1,0 +1,114 @@
+# Cata
+
+Cata is an unofficial editor for the Line 6 Catalyst 60 guitar amp. It runs in a web browser and
+connects to the amp over USB with Web MIDI. You do not install a program, and you do not make an
+account. A phone or tablet on the same Wi-Fi network, also an iPhone or iPad, can control the amp
+through the connected computer.
+
+### Try it at [usecata.app](https://usecata.app), without any installation
+
+> [!IMPORTANT]
+> Cata is not affiliated with, endorsed by or supported by Line 6 or Yamaha Guitar Group. Cata is
+> tested only on a Catalyst 60 with firmware 2.02. Use it at your own risk.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/desktop-dark.png">
+  <img src="docs/images/desktop-light.png" alt="Cata on a computer, connected to the simulated amp. The presets are at the left. The signal chain is at the top. The amp and effect controls are below it.">
+</picture>
+
+## Features
+
+- **All the controls of the amp**, with the advanced effect settings, in the units that Catalyst Edit
+  shows. Each control has an explanation.
+- **Changes on the amp show on the page.** When you turn a knob or select a preset on the amp, Cata
+  shows it.
+- **Drafts.** Cata keeps your changes to each preset until you save or discard them. Before Cata saves,
+  it shows a list of the changes.
+- **Preset manager.** Rename, copy, move and swap presets. Save or discard all changes in one step.
+- **Library.** Keep presets in the browser that are not on the amp.
+- **Catalyst Edit files.** Open and save one preset (`.catl6p`) or a set of twelve (`.catl6a`).
+- **Phone remote.** Pair a phone or tablet, also an iPhone or iPad, with a QR code or a six-digit code.
+  It gets the full page.
+- **Demo amp.** Try Cata without an amp, in all browsers, with a simulated Catalyst 60.
+- **Installable.** Install Cata as an app from a site that uses HTTPS.
+
+## Browser support
+
+You can use Cata in two modes:
+
+- 🔌 **Connected:** the browser connects directly to the amp with a USB cable.
+- 📱 **Paired:** a phone or tablet controls the amp through the connected computer, over Wi-Fi.
+
+| Browser                       | 🔌 Connected  | 📱 Paired |
+| ----------------------------- | ------------ | -------- |
+| Chrome, Edge on a computer    | ✅ Yes        | ✅ Yes    |
+| Chrome on Android             | ❔ Not tested | ✅ Yes    |
+| Firefox                       | ❔ Not tested | ✅ Yes    |
+| Safari on a Mac               | ❌ No         | ✅ Yes    |
+| iPhone and iPad, all browsers | ❌ No         | ✅ Yes    |
+
+**iPhone and iPad are supported in paired mode.** Connect the amp to a computer with Chrome or Edge.
+Then pair the iPhone or iPad with that computer. iPhone, iPad and Safari cannot connect to the amp
+directly, because they have no Web MIDI.
+
+## Quick start
+
+Cata has no public site at this time. Run it on your computer:
+
+1. Install [Node.js 22](https://nodejs.org/) and [pnpm 10](https://pnpm.io/installation).
+2. Get the code and start the editor:
+
+   ```sh
+   git clone https://github.com/tranhd95/cata.git
+   cd cata
+   pnpm install
+   pnpm dev
+   ```
+
+3. Close Catalyst Edit.
+4. Connect the amp to the computer with a USB cable.
+5. Open <http://localhost:5173> in Chrome or Edge.
+6. Click the amp on the start screen. Allow MIDI when the browser asks.
+
+You have no amp? On the start screen, click **Try a demo amp**.
+
+## Documentation
+
+| Document                             | Contents                                                          |
+| ------------------------------------ | ----------------------------------------------------------------- |
+| [User guide](docs/user-guide.md)     | Connect, edit, presets, files, phone remote, limits, problems     |
+| [Architecture](docs/architecture.md) | The packages, the transport, the amp's protocol, pairing          |
+| [Testing](docs/testing.md)           | Unit tests, the simulated amp, browser tests, tests on a real amp |
+| [Hosting](docs/hosting.md)           | Why to host Cata, and a recipe with Docker and Caddy              |
+| [`cata-core`](core/README.md)        | The protocol library, for other programs                          |
+| [`cata-web`](web/README.md)          | The editor page: scripts and files                                |
+| [Contributing](CONTRIBUTING.md)      | Report a problem, prepare a change, rules, how to write text      |
+| [Security](SECURITY.md)              | Report a vulnerability                                            |
+| [Changelog](CHANGELOG.md)            | The important changes                                             |
+
+## Repository
+
+| Folder  | Package     | Contents                                                         |
+| ------- | ----------- | ---------------------------------------------------------------- |
+| `core/` | `cata-core` | The amp's protocol and data. No browser, Node or MIDI port code. |
+| `web/`  | `cata-web`  | The editor page over Web MIDI, and the pairing server.           |
+| `docs/` |             | The documentation.                                               |
+
+`DESIGN.md` and `PRODUCT.md` are inputs for the design tool that made the page. See
+[docs/architecture.md](docs/architecture.md#design-files).
+
+## Contact
+
+[@tranhd95](https://github.com/tranhd95) made Cata. The idea came from [VIA](https://usevia.app), which
+sets up a keyboard in the browser without an app to install. To report a problem or suggest an idea,
+[open an issue](https://github.com/tranhd95/cata/issues). See [Contributing](CONTRIBUTING.md). To report a
+vulnerability, see [Security](SECURITY.md).
+
+## License
+
+Cata uses the [MIT License](LICENSE). The web page contains Preact and code adapted from the QR Code
+generator library by Project Nayuki, both under the MIT License. Their notices are in
+[web/public/third-party-notices.txt](web/public/third-party-notices.txt), which is also in the built page.
+
+Line 6, Catalyst and Catalyst Edit are trademarks of Yamaha Guitar Group, Inc. Cata uses these names
+only to identify the amp that it works with.

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tsbuildinfo
+e2e/.results/
+e2e/.from-amp/
+# Playwright's note of the last run
+test-results/
+# screenshots from design reviews: taken again when needed
+.impeccable/review/

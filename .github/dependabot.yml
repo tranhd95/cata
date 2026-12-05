@@ -1,0 +1,19 @@
+# Dependabot opens pull requests only for security updates. Version updates are off
+# (open-pull-requests-limit: 0): update the packages by hand from time to time, with `pnpm up -r`.
+# Security updates also need a repository setting on GitHub (Settings > Advanced Security >
+# Dependabot alerts and Dependabot security updates). They use the settings in this file.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      dev-tools:
+        dependency-type: development
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0

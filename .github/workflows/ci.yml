@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --audit-level high
+      # lint, typecheck and unit tests of every package; the core is built first, the web app uses it
+      - run: pnpm check
+      - run: pnpm build
+
+  # The page in each browser engine, without an amp: Chromium (Chrome, Edge), Firefox, and WebKit (Safari,
+  # every browser on an iPhone). Linux, so WebKit here has WebRTC and the pairing tests run too.
+  browsers:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            project: panel
+          - browser: firefox
+            project: panel-firefox
+          - browser: webkit
+            project: panel-webkit
+    name: browser (${{ matrix.browser }})
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter cata-core build
+      - run: pnpm --filter cata-web exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pnpm --filter cata-web exec playwright test --project=${{ matrix.project }}
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-${{ matrix.browser }}
+          path: web/e2e/.results/
+          retention-days: 7
+
+  # The image from the Dockerfile: it builds, it starts, and it serves the page and the pairing messages.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t cata .
+      - run: docker run -d --name cata -p 8080:8080 cata
+      - name: Check the page and pairing
+        run: |
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:8080/ && break; sleep 1; done
+          curl -fsS http://localhost:8080/ | grep -q "<title>Cata</title>"
+          curl -fsS -X POST -H "content-type: application/json" -d "{}" http://localhost:8080/pair | grep -q '"code"'
+      - if: failure()
+        run: docker logs cata

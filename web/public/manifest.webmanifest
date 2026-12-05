@@ -1,0 +1,18 @@
+{
+	"name": "Cata, an editor for the Catalyst 60",
+	"short_name": "Cata",
+	"description": "Unofficial editor for the Line 6 Catalyst 60. Not affiliated with Line 6 or Yamaha Guitar Group.",
+	"id": "/",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"orientation": "any",
+	"background_color": "#0e1116",
+	"theme_color": "#0e1116",
+	"icons": [
+		{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+		{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+		{ "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+		{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+	]
+}

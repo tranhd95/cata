@@ -1,0 +1,35 @@
+# Git hooks for the whole repository. Installed by `pnpm install` (the root "prepare" script).
+# This repo does not use Git LFS. Without this, lefthook runs `git lfs pre-push`, which opens
+# its own SSH connections to the remote and re-prompts for the key passphrase.
+skip_lfs: true
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: biome core
+      root: core/
+      glob: "*.{ts,js,json,jsonc,md}"
+      run: pnpm biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      stage_fixed: true
+    - name: biome web
+      root: web/
+      glob: "*.{ts,tsx,js,json,jsonc,css,html,md}"
+      run: pnpm biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      stage_fixed: true
+    # The slow jobs below run only when the commit or push contains a file that can change their
+    # result. A commit or push of documentation only skips them.
+    - name: typecheck
+      glob:
+        - "*.{ts,tsx}"
+        - "*tsconfig*.json"
+        - "*package.json"
+        - "pnpm-lock.yaml"
+      run: pnpm --filter cata-core build && pnpm -r typecheck
+
+pre-push:
+  jobs:
+    - name: test
+      glob:
+        - "core/*.{ts,json,snap}"
+        - "pnpm-lock.yaml"
+      run: pnpm --filter cata-core test
