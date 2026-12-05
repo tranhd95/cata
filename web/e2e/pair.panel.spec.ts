@@ -50,48 +50,69 @@ async function pairAgain(computer: Page): Promise<{ link: string; code: string }
 	return { link: (await qr.getAttribute("data-link")) ?? "", code };
 }
 
-// Pairing needs two WebRTC peers on this computer that can reach each other. Where the browser build
-// cannot (on Windows, Playwright's WebKit has no WebRTC and its Firefox finds no address on a localhost
-// page; on Linux, WebKit hides its address behind a .local name that nothing there resolves), the tests
-// are skipped, not failed. Real phones and computers on one Wi-Fi resolve those names.
-test.beforeEach(async ({ page }, testInfo) => {
-	await page.goto("/");
-	// A test that never connects the two needs only WebRTC itself.
-	const connects = !testInfo.title.startsWith("cancelling");
-	const usable = await page.evaluate(async (connects) => {
-		if (typeof RTCPeerConnection === "undefined") return false;
-		if (!connects) return true;
-		const a = new RTCPeerConnection({ iceServers: [] });
-		const b = new RTCPeerConnection({ iceServers: [] });
-		const gathered = (pc: RTCPeerConnection) =>
-			new Promise<void>((resolve) => {
-				if (pc.iceGatheringState === "complete") resolve();
-				setTimeout(resolve, 3000);
-				pc.addEventListener("icegatheringstatechange", () => {
-					if (pc.iceGatheringState === "complete") resolve();
-				});
-			});
-		try {
-			const channel = a.createDataChannel("probe");
-			const open = new Promise<boolean>((resolve) => {
-				setTimeout(() => resolve(false), 5000);
+// Pairing needs WebRTC between two separate browser contexts on this computer, as the computer's tab
+// and the phone are. Some browser builds cannot do that here: on Windows, Playwright's WebKit has no
+// WebRTC and its Firefox finds no address on a localhost page; on Linux, WebKit hides its address behind
+// a .local name that another context cannot resolve. Real phones and computers on one Wi-Fi resolve those
+// names. Where it cannot work, the tests are skipped, not failed. It is found out once per browser.
+let reachable: Promise<boolean> | null = null;
+
+async function webrtcBetweenContexts(browser: Browser): Promise<boolean> {
+	const contexts = [await browser.newContext(), await browser.newContext()];
+	try {
+		const [a, b] = await Promise.all(
+			contexts.map(async (context) => {
+				const page = await context.newPage();
+				await page.goto("http://localhost:5173/");
+				return page;
+			}),
+		);
+		if (!a || !b) return false;
+		const has = await a.evaluate(() => typeof RTCPeerConnection !== "undefined");
+		if (!has) return false;
+		// Each side gathers its addresses first, so that one description carries them all, as pairing does.
+		const offer = await a.evaluate(async () => {
+			const w = window as unknown as { probe: RTCPeerConnection; opened: Promise<boolean> };
+			w.probe = new RTCPeerConnection({ iceServers: [] });
+			const channel = w.probe.createDataChannel("probe");
+			w.opened = new Promise((resolve) => {
+				setTimeout(() => resolve(false), 8000);
 				channel.onopen = () => resolve(true);
 			});
-			await a.setLocalDescription();
-			await gathered(a);
-			await b.setRemoteDescription(a.localDescription as RTCSessionDescription);
-			await b.setLocalDescription();
-			await gathered(b);
-			await a.setRemoteDescription(b.localDescription as RTCSessionDescription);
-			return await open;
-		} catch {
-			return false;
-		} finally {
-			a.close();
-			b.close();
-		}
-	}, connects);
-	test.skip(!usable, "Two WebRTC peers on this computer cannot reach each other in this browser build.");
+			await w.probe.setLocalDescription();
+			await new Promise((resolve) => setTimeout(resolve, 1500));
+			return JSON.stringify(w.probe.localDescription);
+		});
+		const answer = await b.evaluate(async (offer) => {
+			const w = window as unknown as { probe: RTCPeerConnection };
+			w.probe = new RTCPeerConnection({ iceServers: [] });
+			await w.probe.setRemoteDescription(JSON.parse(offer));
+			await w.probe.setLocalDescription();
+			await new Promise((resolve) => setTimeout(resolve, 1500));
+			return JSON.stringify(w.probe.localDescription);
+		}, offer);
+		return await a.evaluate(async (answer) => {
+			const w = window as unknown as { probe: RTCPeerConnection; opened: Promise<boolean> };
+			await w.probe.setRemoteDescription(JSON.parse(answer));
+			return w.opened;
+		}, answer);
+	} catch {
+		return false;
+	} finally {
+		for (const context of contexts) await context.close();
+	}
+}
+
+test.beforeEach(async ({ browser, page }, testInfo) => {
+	// A test that never connects the two needs only WebRTC itself.
+	if (testInfo.title.startsWith("cancelling")) {
+		await page.goto("/");
+		const has = await page.evaluate(() => typeof RTCPeerConnection !== "undefined");
+		test.skip(!has, "This browser build has no WebRTC.");
+		return;
+	}
+	reachable ??= webrtcBetweenContexts(browser);
+	test.skip(!(await reachable), "Two browser contexts here cannot reach each other over WebRTC.");
 });
 
 const pairedPhone = (handset: Page) =>
