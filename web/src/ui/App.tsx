@@ -1,20 +1,37 @@
 import { TESTED } from "cata-core";
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { remote } from "../device.ts";
+import { usePairHost } from "../pair/host.ts";
 import { Cards } from "./Cards.tsx";
 import { Chain } from "./Chain.tsx";
+import { TapTempo } from "./controls.tsx";
 import { Dialogs } from "./dialogs.tsx";
 import { Icon } from "./Icon.tsx";
+import { editedCount } from "./manager.ts";
 import { Celebration, GuestNotice, PairButton, PairDialog } from "./Pair.tsx";
 import { PresetsButton, Sidebar } from "./Presets.tsx";
 import { Rail } from "./Rail.tsx";
 import { Readout } from "./Readout.tsx";
 import { openStart, Start } from "./Start.tsx";
-import { connectOrRead, disconnect, isNarrow, setSide, setSideWidth, untested, useUi } from "./store.ts";
+import {
+	ask,
+	connectOrRead,
+	cycleTheme,
+	disconnect,
+	dismissToast,
+	isNarrow,
+	SIDE_WIDTH,
+	setSide,
+	setSideWidth,
+	undoLast,
+	untested,
+	useUi,
+} from "./store.ts";
 import { showWelcome, Welcome } from "./Welcome.tsx";
 
 /** The edge of the sidebar: drag it to make the sidebar wider or narrower. */
 function SideGrip() {
+	const { sideWidth } = useUi();
 	const onPointerDown = (event: PointerEvent) => {
 		const grip = event.currentTarget as HTMLElement;
 		grip.setPointerCapture(event.pointerId);
@@ -32,11 +49,8 @@ function SideGrip() {
 	const onKeyDown = (event: KeyboardEvent) => {
 		const step = event.key === "ArrowLeft" ? -16 : event.key === "ArrowRight" ? 16 : 0;
 		if (!step) return;
-		const width = Number.parseInt(
-			getComputedStyle(document.documentElement).getPropertyValue("--side-w"),
-			10,
-		);
-		setSideWidth((width || 340) + step, true);
+		event.preventDefault();
+		setSideWidth(sideWidth + step, true);
 	};
 	return (
 		<div
@@ -44,11 +58,32 @@ function SideGrip() {
 			role="separator"
 			aria-orientation="vertical"
 			aria-label="Sidebar width"
-			aria-valuenow={0}
+			aria-valuemin={SIDE_WIDTH.min}
+			aria-valuemax={SIDE_WIDTH.max}
+			aria-valuenow={sideWidth}
 			tabIndex={0}
 			onPointerDown={onPointerDown}
 			onKeyDown={onKeyDown}
 		/>
+	);
+}
+
+/** Explicit Light / Dark theme switcher for bright studio vs dim rehearsal room use. */
+function ThemeButton() {
+	const { theme } = useUi();
+	const dark =
+		theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+	return (
+		<button
+			id="theme-toggle"
+			class="btn iconbtn"
+			type="button"
+			aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
+			data-tip={dark ? "Switch to daylight theme." : "Switch to low-glare dark theme."}
+			onClick={cycleTheme}
+		>
+			<Icon name={dark ? "sun" : "moon"} size={16} />
+		</button>
 	);
 }
 
@@ -74,29 +109,80 @@ function ReadButton() {
 	);
 }
 
+/** Undo last knob or switch change; keyboard shortcut Ctrl/Cmd+Z. Stays mounted while connected so the header never shifts. */
+function UndoButton() {
+	const { snap, undoCount } = useUi();
+	if (snap.midi.state !== "connected") return null;
+	return (
+		<button
+			id="undo"
+			class="btn iconbtn"
+			type="button"
+			disabled={undoCount === 0}
+			aria-label="Undo last change"
+			data-tip="Undo the last parameter change (Ctrl+Z)."
+			onClick={undoLast}
+		>
+			<Icon name="undo" size={16} />
+		</button>
+	);
+}
+
 /**
  * The connection as one button that also says how it stands. Without an amp: Connect, which opens the
- * start sheet. With one: a live dot and the amp's name, and a click lets go of it.
+ * start sheet. With one: a live dot and the amp's name; confirms before dropping unsaved drafts or a paired phone.
  */
 function ConnectionButton() {
 	const { midi } = useUi().snap;
+	const { state: pairState } = usePairHost();
 	const { state, message } = midi;
 	if (state === "connected") {
+		const onDisconnect = () => {
+			const unsaved = editedCount();
+			const hasPhone = !remote && pairState.kind === "paired";
+			if (unsaved > 0 || hasPhone) {
+				const reasons: string[] = [];
+				if (unsaved > 0) {
+					reasons.push(
+						`${unsaved} preset${unsaved > 1 ? "s have" : " has"} unsaved changes kept as browser drafts.`,
+					);
+				}
+				if (hasPhone) reasons.push(`The paired phone (${pairState.name}) will lose access to the amp.`);
+				ask({
+					title: remote ? "End phone pairing?" : "Disconnect from the amp?",
+					lines: [
+						...reasons,
+						remote
+							? "You can pair again later with a new code from the computer."
+							: "Disconnect before opening Catalyst Edit. Reconnect any time to continue editing.",
+					],
+					action: remote ? "Unpair" : "Disconnect",
+					working: remote ? "Unpairing" : "Disconnecting",
+					run: () => disconnect(),
+				});
+				return;
+			}
+			void disconnect();
+		};
 		return (
 			<button
 				id="disconnect"
 				class="btn conn on"
 				type="button"
+				aria-label={remote ? "Unpair" : `Disconnect from ${midi.port ?? "the amp"}`}
 				data-tip={
 					remote
 						? "End the pairing. This phone then works on its own again."
 						: "Disconnect from the amp. Do this before you open Catalyst Edit."
 				}
-				onClick={disconnect}
+				onClick={onDisconnect}
 			>
 				<span class="sdot" aria-hidden="true" />
 				<span class="cname">{midi.port ?? "Connected"}</span>
 				<span class="cact">{remote ? "Unpair" : "Disconnect"}</span>
+				<span class="cicon" aria-hidden="true">
+					<Icon name="power" size={16} />
+				</span>
 				<span id="status" class="vh">
 					Connected
 				</span>
@@ -129,25 +215,80 @@ function ConnectionButton() {
 		</button>
 	);
 }
+
+/** What to check after the amp went away, from the reason it went. */
+function lostHint(reason: string | undefined): string {
+	if (reason?.includes("disconnected")) return "Check the USB cable and that the amp is on.";
+	if (reason?.includes("stopped answering")) {
+		return "Close Catalyst Edit and other apps that use the amp. If that does not help, switch the amp off and on.";
+	}
+	return "Check the USB cable and that the amp is on.";
+}
+
+/** Where the user closed the Manual-mode note for good. */
+const MANUAL_NOTE_KEY = "cata.manual-note.closed";
+
+/**
+ * In Manual the amp plays its panel knobs, but a change sent from here takes over that setting until
+ * the knob on the amp is turned again. So the page and the panel can differ, and the page is right.
+ */
+function ManualNote() {
+	const { snap } = useUi();
+	const [closed, setClosed] = useState(() => localStorage.getItem(MANUAL_NOTE_KEY) === "1");
+	if (closed || snap.midi.state !== "connected" || snap.presetIndex !== 0) return null;
+	return (
+		<div id="manual-note" class="banner note" role="note">
+			<span class="toast-text">
+				Manual: the amp plays its own knobs. A change made here replaces that knob until you turn it on the
+				amp, so the knobs on the amp can point somewhere else than the sound. This page shows the sound.
+			</span>
+			<button
+				type="button"
+				class="toast-close"
+				aria-label="Close this note"
+				onClick={() => {
+					localStorage.setItem(MANUAL_NOTE_KEY, "1");
+					setClosed(true);
+				}}
+			>
+				<Icon name="close" size={14} />
+			</button>
+		</div>
+	);
+}
+
 export function App() {
-	const { snap, toast, sideOpen } = useUi();
+	const { snap, toast, sideOpen, activeKnob } = useUi();
 	const { state } = snap.midi;
+	const connected = state === "connected";
 	const risk = untested(snap);
 
-	// The page's own layout follows two facts: is the amp connected, and is the sidebar open.
 	useEffect(() => {
 		const offline = state !== "connected";
 		document.body.classList.toggle("offline", offline);
-		// Without an amp there is nothing these can do, so they do not take clicks or the keyboard.
 		for (const part of document.querySelectorAll<HTMLElement>("[data-needs-amp]")) part.inert = offline;
 		document.body.classList.toggle("side-open", sideOpen);
 	}, [state, sideOpen]);
+
+	// Global keyboard shortcut: Ctrl/Cmd+Z for parameter undo when not typing in an input.
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== "z") return;
+			const target = event.target as HTMLElement | null;
+			if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+			if (document.querySelector(".modal:not([hidden])")) return;
+			event.preventDefault();
+			undoLast();
+		};
+		document.addEventListener("keydown", onKey);
+		return () => document.removeEventListener("keydown", onKey);
+	}, []);
 
 	// On a narrow screen the open sidebar covers the page: a tap outside it, or Escape, closes it.
 	useEffect(() => {
 		if (!sideOpen) return;
 		const inside = (target: EventTarget | null) =>
-			target instanceof Element && target.closest("#side, #presets, #modal") !== null;
+			target instanceof Element && target.closest("#side, #presets, #readout, #modal") !== null;
 		const onClick = (event: MouseEvent) => {
 			if (isNarrow() && !inside(event.target)) setSide(false);
 		};
@@ -164,41 +305,106 @@ export function App() {
 
 	return (
 		<>
+			{sideOpen && <div class="side-scrim" aria-hidden="true" onClick={() => setSide(false)} />}
 			<Sidebar />
-			<Rail />
 			<SideGrip />
-			<div class="topgrid">
-				<Readout />
-				<div class="topmain">
-					<header class="top">
-						<div class="brand">
-							<PresetsButton />
-							<h1 class="logo">
-								<img src="/icon.svg" alt="" width="48" height="48" />
-								Cata
-							</h1>
-						</div>
-						<div class="top-right">
-							<PairButton />
-							<ReadButton />
-							<ConnectionButton />
-						</div>
-					</header>
+			<div class="workspace">
+				<header class="top">
+					<div class="brand">
+						<PresetsButton />
+						<h1 class="logo">
+							<img src="/icon.svg" alt="" width="30" height="30" />
+							<span>Cata</span>
+						</h1>
+					</div>
+					<div class="top-right">
+						<UndoButton />
+						{connected && (
+							<span class="desk-tap">
+								<TapTempo compact />
+							</span>
+						)}
+						<ThemeButton />
+						<PairButton />
+						<ReadButton />
+						<ConnectionButton />
+					</div>
+				</header>
+
+				<div class="deck-bar">
+					<Readout />
 					<Chain />
 				</div>
-			</div>
 
-			<div id="toast" class={`toast ${toast?.kind ?? "ok"}`} role="status" hidden={!toast}>
-				{toast?.text}
-			</div>
+				{activeKnob && (
+					<div
+						id="knob-hud"
+						class={`knob-hud${activeKnob.was ? " changed" : ""}`}
+						role="status"
+						aria-live="polite"
+					>
+						<div class="hud-now">
+							<span class="hud-label">{activeKnob.label}</span>
+							<strong class="hud-val">{activeKnob.value}</strong>
+						</div>
+						<div class="hud-prev">
+							{activeKnob.was ? (
+								<>
+									<span aria-hidden="true">−</span>
+									<span>was {activeKnob.was}</span>
+								</>
+							) : (
+								<span class="hud-saved">{activeKnob.baseline ?? "Saved"}</span>
+							)}
+						</div>
+					</div>
+				)}
 
-			{risk && (
-				<div id="untested" class="toast bad" role="alert">
-					{risk} Some values can be wrong. Be careful when you save or import.
+				<div id="toast" class={`toast ${toast?.kind ?? "ok"}`} role="status" hidden={!toast}>
+					<span class="toast-text">{toast?.text}</span>
+					<button type="button" class="toast-close" aria-label="Dismiss message" onClick={dismissToast}>
+						<Icon name="close" size={14} />
+					</button>
 				</div>
-			)}
 
-			<Cards />
+				{state === "lost" && !remote && (
+					<div id="lost" class="banner bad" role="alert">
+						<span class="toast-text">
+							{snap.midi.message ?? "The amp is not connected any more."} {lostHint(snap.midi.message)}
+						</span>
+						<button class="btn" type="button" onClick={openStart}>
+							Reconnect
+						</button>
+					</div>
+				)}
+
+				<ManualNote />
+
+				{risk && (
+					<div id="untested" class="banner bad" role="alert">
+						<span class="toast-text">
+							{risk} Some values can be wrong. Be careful when you save or import.
+						</span>
+					</div>
+				)}
+
+				<Cards />
+
+				<footer class="foot">
+					<span>
+						Cata · unofficial editor for the {TESTED.model} · tested with firmware {TESTED.firmware} · not
+						from Line 6
+					</span>
+					<button class="linkbtn" type="button" onClick={showWelcome}>
+						About and tips
+					</button>
+				</footer>
+			</div>
+
+			<div class="phone-dock">
+				<Rail />
+			</div>
+
 			<Dialogs />
 			<PairDialog />
 			<GuestNotice />
@@ -206,14 +412,6 @@ export function App() {
 
 			<Welcome />
 			<Start />
-
-			<footer class="foot">
-				Cata · unofficial editor for the {TESTED.model} · tested with firmware {TESTED.firmware} · not from
-				Line 6 ·{" "}
-				<button class="linkbtn" type="button" onClick={showWelcome}>
-					About and tips
-				</button>
-			</footer>
 		</>
 	);
 }

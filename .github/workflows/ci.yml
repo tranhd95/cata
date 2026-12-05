@@ -20,6 +20,36 @@ jobs:
       # lint, typecheck and unit tests of every package; the core is built first, the web app uses it
       - run: pnpm check
       - run: pnpm build
-      # the page in a real browser, without an amp
-      - run: pnpm --filter cata-web exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+
+  # The page in each browser engine, without an amp: Chromium (Chrome, Edge), Firefox, and WebKit (Safari,
+  # every browser on an iPhone). Linux, so WebKit here has WebRTC and the pairing tests run too.
+  browsers:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            project: panel
+          - browser: firefox
+            project: panel-firefox
+          - browser: webkit
+            project: panel-webkit
+    name: browser (${{ matrix.browser }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter cata-core build
+      - run: pnpm --filter cata-web exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pnpm --filter cata-web exec playwright test --project=${{ matrix.project }}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.browser }}
+          path: web/e2e/.results/
+          retention-days: 7

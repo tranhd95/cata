@@ -2,7 +2,8 @@
 // drafts are still there after a reload. The browser can clear it, so it is not a safe place for the
 // only copy of anything; "Export library" is for that.
 
-const DATABASE = "cata";
+// The simulated amp (dev server, ?sim) keeps its drafts apart, so that none can reach the real amp.
+const DATABASE = import.meta.env.DEV && new URLSearchParams(location.search).has("sim") ? "cata-sim" : "cata";
 const STORE = "documents";
 
 function open(): Promise<IDBDatabase> {

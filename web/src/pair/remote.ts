@@ -273,6 +273,14 @@ export class RemoteDevice implements DeviceApi {
 			});
 			return;
 		}
+		if (typeof RTCPeerConnection === "undefined") {
+			this.#setLink({
+				kind: "failed",
+				message: "This browser cannot pair: it has no WebRTC. Open the link in Safari, Chrome or Firefox.",
+				retry: false,
+			});
+			return;
+		}
 		const pc = newConnection();
 		this.#pc = pc;
 		const channel = pc.createDataChannel("cata", { ordered: true });

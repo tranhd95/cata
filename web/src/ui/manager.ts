@@ -28,7 +28,7 @@ import {
 } from "cata-core";
 import { device, type Snapshot } from "../device.ts";
 import { keepStorage, load as loadStored, store } from "./storage.ts";
-import { forgetRecent, getUi, message, toast, update } from "./store.ts";
+import { clearUndo, forgetRecent, getUi, message, toast, update } from "./store.ts";
 
 /** A preset in one of the two lists. */
 export type Ref = { kind: "slot"; index: number } | { kind: "library"; id: string };
@@ -110,7 +110,7 @@ function follow(snap: Snapshot): void {
 		connected = true;
 		lastIndex = snap.presetIndex;
 		update({ current: snap.presetIndex ? { kind: "slot", index: snap.presetIndex - 1 } : null });
-		compare(snap);
+		compare(snap, true);
 		return;
 	}
 	clearTimeout(settleTimer);
@@ -128,12 +128,16 @@ async function afterQuiet(): Promise<void> {
 	compare(device.snapshot());
 }
 
-/** Note what the current preset holds now, and which preset that is. */
-function compare(snap: Snapshot): void {
+/**
+ * Note what the current preset holds now, and which preset that is. `fresh`: the amp itself loaded the
+ * current preset (it was on when we connected, or it was picked on the amp), not the preset manager.
+ */
+function compare(snap: Snapshot, fresh = false): void {
 	let { bank, current } = getUi();
 	if (snap.presetIndex !== null && lastIndex !== null && snap.presetIndex !== lastIndex) {
 		// Another preset was loaded, not by the preset manager: on the amp, or from Manual.
 		current = snap.presetIndex ? { kind: "slot", index: snap.presetIndex - 1 } : null;
+		fresh = true;
 	}
 	lastIndex = snap.presetIndex;
 	// A slot whose name on the amp is not the one remembered was changed somewhere else.
@@ -149,9 +153,15 @@ function compare(snap: Snapshot): void {
 		return; // the amp is still loading a model; the next report will have everything
 	}
 	const entry = entryOf(current);
+	const known = (sound: Sound | null) => sound !== null && sameSound(settingsOnly(sound), settingsOnly(now));
 	if (current.kind === "slot" && !entry.saved && !entry.draft) {
 		// First sight of this slot. What is on the amp is taken as what is saved in it.
 		setEntry(current, { saved: now, draft: null });
+	} else if (current.kind === "slot" && fresh && !known(entry.saved) && !known(entry.draft)) {
+		// The amp loaded this slot itself and plays neither the remembered saved version nor the draft:
+		// the slot was stored again elsewhere (Catalyst Edit, or the amp's own save) under the same name.
+		// What the amp loaded is what is saved now; the remembered version is out of date.
+		setEntry(current, { saved: { ...now, name: entry.saved?.name ?? now.name }, draft: null });
 	} else {
 		// The name is changed here, not on the amp, so only the settings are compared.
 		const name = shownSound(entry)?.name ?? now.name;
@@ -228,6 +238,7 @@ const currentShown = (): Sound | null => {
 
 export const select = (ref: Ref, label: string) =>
 	work(`Loading ${label}…`, async () => {
+		clearUndo();
 		await load(ref);
 	});
 

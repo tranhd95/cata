@@ -1,11 +1,11 @@
-// What the amp has loaded, the way the amp itself shows it: the bank, and channel A, B or Manual. Below
-// it, in words, whether that is the saved preset or something not saved yet. When it is changed, a tap
-// on it offers to save or discard, so that this is never more than one tap away, on a phone too.
+// What the amp has loaded: the bank and channel (1A-6B or M) plus whether it matches the saved preset.
+// When edited, tapping opens a diff review to save or discard; on phones when clean, tapping opens
+// the Presets drawer right from the thumb zone.
 
 import { isEdited, PRESET_SLOTS, shownSound } from "cata-core";
 import { fmt, fullLabel } from "./describe.ts";
 import { discard, entryOf, type Ref, save } from "./manager.ts";
-import { ask, type Change, changedKeys, getUi, savedValue, useUi } from "./store.ts";
+import { ask, type Change, changedKeys, getUi, isNarrow, savedValue, setSide, useUi } from "./store.ts";
 
 /** What changed: each setting with its saved value and its new one. */
 function changeRows(): Change[] {
@@ -40,7 +40,7 @@ function offer(ref: Ref, where: string): void {
 
 export function Readout() {
 	const ui = useUi();
-	const { snap, current, working } = ui;
+	const { snap, current, working, sideOpen } = ui;
 	const connected = snap.midi.state === "connected";
 	const index = connected ? snap.presetIndex : null;
 	const manual = index === 0;
@@ -49,13 +49,13 @@ export function Readout() {
 	const changed = connected && current !== null && isEdited(entryOf(current));
 
 	let state: { text: string; edited: boolean };
-	if (!connected) state = { text: "Not connected", edited: false };
+	if (!connected) state = { text: "Offline", edited: false };
 	else if (index === null) state = { text: "Reading…", edited: false };
 	else if (current?.kind === "library") {
 		const name = shownSound(entryOf(current))?.name ?? "";
-		state = { text: `Library: ${name}. Not saved on the amp.`, edited: true };
-	} else if (manual) state = { text: "The amp's own knobs", edited: false };
-	else if (changed) state = { text: "Changed, not saved", edited: true };
+		state = { text: `Library: ${name}`, edited: true };
+	} else if (manual) state = { text: "Amp knobs", edited: false };
+	else if (changed) state = { text: "Unsaved", edited: true };
 	else state = { text: "Saved", edited: false };
 
 	const label = !connected
@@ -69,14 +69,13 @@ export function Readout() {
 
 	const inner = (
 		<>
-			<span class="cap">On the amp</span>
 			<span class="lcd" aria-hidden="true">
 				{bank && <span class="bank">{bank}</span>}
 				<span class={`ch ch-${(channel ?? "none").toLowerCase()}`}>{channel ?? "–"}</span>
 			</span>
-			<span class={`rstate${state.edited ? " edited" : ""}`}>
-				{state.text}
-				{changed && <span class="rtap"> · tap to save or discard</span>}
+			<span class="rmeta">
+				<span class={`rstate${state.edited ? " edited" : ""}`}>{state.text}</span>
+				<span class={changed ? "rtap" : "rcap"}>{changed ? "Review & save" : "On the amp"}</span>
 			</span>
 		</>
 	);
@@ -88,7 +87,7 @@ export function Readout() {
 				class="readout changed"
 				type="button"
 				disabled={working !== null}
-				aria-label={`On the amp: ${label}. ${state.text}. Save or discard.`}
+				aria-label={`On the amp: ${label}. ${state.text}. Review and save or discard.`}
 				onClick={() => offer(current, where)}
 			>
 				{inner}
@@ -96,13 +95,17 @@ export function Readout() {
 		);
 	}
 	return (
-		<section
+		<button
 			id="readout"
 			class="readout"
-			aria-label={`On the amp: ${label}. ${state.text}`}
+			type="button"
+			aria-label={`On the amp: ${label}. ${state.text}. Open presets.`}
 			aria-live="polite"
+			onClick={() => {
+				if (isNarrow()) setSide(!sideOpen);
+			}}
 		>
 			{inner}
-		</section>
+		</button>
 	);
 }

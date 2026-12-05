@@ -1,9 +1,9 @@
-import { useRef } from "preact/hooks";
-// Presets live in a sidebar on the left: the twelve on the amp, then the library in this browser.
-// A preset with a yellow dot differs from what is saved. The sidebar can be hidden; the choice is
-// remembered on this device.
+// Presets live in a tinted sidebar rail on the left: Manual, the twelve amp slots, and the browser
+// library. Edited presets carry an amber dot and confirm before flashing multiple slots to the amp.
 
 import { type Entry, isEdited, PRESET_SLOTS, shownSound } from "cata-core";
+import { useRef } from "preact/hooks";
+import { soundChanges } from "./describe.ts";
 import { exportAll, exportLibrary, exportSound, importAll, importToLibrary, withoutSlot } from "./files.ts";
 import { Icon } from "./Icon.tsx";
 import {
@@ -18,7 +18,8 @@ import {
 	select,
 	swap,
 } from "./manager.ts";
-import { ask, isNarrow, recall, setSide, update, useUi } from "./store.ts";
+import { ask, type Change, cycleTheme, getUi, isNarrow, recall, setSide, update, useUi } from "./store.ts";
+import { showWelcome } from "./Welcome.tsx";
 
 const DRAG_TYPE = "application/x-cata-preset";
 const HOLD_MS = 450;
@@ -39,13 +40,11 @@ function Row(props: {
 	name: string;
 	label: string;
 	onDropped?: (from: Ref) => void;
-	/** For the swap transition: how many rows away this preset came from. */
 	slide?: number;
 }) {
 	const { current, working, picked } = useUi();
 	const isCurrent = sameRef(current, props.target);
 	const isPicked = sameRef(picked, props.target);
-	// Touch screens cannot drag between rows: hold a preset to pick it up, then tap where it should go.
 	const hold = useRef<{ timer: number; fired: boolean } | null>(null);
 	const startHold = (event: PointerEvent) => {
 		if (event.pointerType !== "touch" || working) return;
@@ -62,7 +61,7 @@ function Row(props: {
 	};
 	const onClick = () => {
 		if (hold.current?.fired) {
-			hold.current = null; // the hold picked it up; this release is not a tap
+			hold.current = null;
 			return;
 		}
 		hold.current = null;
@@ -71,11 +70,19 @@ function Row(props: {
 			if (props.onDropped) props.onDropped(picked);
 			return update({ picked: null });
 		}
-		// On a narrow screen the sidebar covers the panel: get out of the way, as picking Manual does.
 		if (isNarrow()) setSide(false);
 		void select(props.target, props.label);
 	};
 	const edited = isEdited(props.entry);
+	const askDiscardRow = () => {
+		ask({
+			title: `Discard changes to ${props.label}?`,
+			lines: ["!All unsaved edits in this preset will return to its saved version."],
+			action: "Discard changes",
+			working: "Going back",
+			run: () => discard(props.target),
+		});
+	};
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: dropping is an extra; every move is also in the "more" dialog
 		<div
@@ -108,7 +115,6 @@ function Row(props: {
 				onPointerCancel={endHold}
 				onPointerLeave={endHold}
 				onContextMenu={(event) => {
-					// a long touch is "pick up", not the browser's menu
 					if (hold.current) event.preventDefault();
 				}}
 			>
@@ -123,7 +129,7 @@ function Row(props: {
 					aria-label={`Discard the changes to ${props.label}`}
 					title="Discard changes"
 					disabled={working !== null}
-					onClick={() => discard(props.target)}
+					onClick={askDiscardRow}
 				>
 					<Icon name="undo" size={15} />
 				</button>
@@ -142,10 +148,46 @@ function Row(props: {
 	);
 }
 
+function askSaveAll(): void {
+	const { bank, library, snap } = getUi();
+	const rows: [string, string][] = [];
+	const details: { title: string; changes: Change[] }[] = [];
+	const listChanges = (title: string, entry: Entry) => {
+		if (!entry.saved || !entry.draft) return;
+		const changes = soundChanges(snap, entry.saved, entry.draft);
+		if (changes.length > 0) details.push({ title, changes });
+	};
+	for (const [index, entry] of bank.entries()) {
+		if (!isEdited(entry)) continue;
+		const slot = PRESET_SLOTS[index] ?? "?";
+		const name = withoutSlot(shownSound(entry)?.name ?? snap.presetNames[index] ?? "", slot);
+		rows.push([slot, name || "–"]);
+		listChanges(`${slot} ${name || "–"}`, entry);
+	}
+	for (const item of library) {
+		if (!isEdited(item.entry)) continue;
+		const name = shownSound(item.entry)?.name ?? "Library preset";
+		rows.push(["Lib", name]);
+		listChanges(`Library: ${name}`, item.entry);
+	}
+	ask({
+		title: `Save ${rows.length} modified preset${rows.length > 1 ? "s" : ""}?`,
+		lines: [
+			"These presets will be written permanently:",
+			rows,
+			...(details.length > 0 ? ["What changes in each:", ...details] : []),
+			"Slots on the amp are updated in turn, then your current sound is restored.",
+		],
+		action: `Save all (${rows.length})`,
+		working: "Saving",
+		run: () => saveAll(),
+	});
+}
+
 function askDiscardAll(): void {
 	ask({
 		title: "Discard all changes",
-		lines: ["!All presets with a yellow dot go back to their saved version. You cannot undo this."],
+		lines: ["!All presets with an amber dot return to their saved version. You cannot undo this."],
 		action: "Discard all",
 		working: "Going back",
 		run: async () => {
@@ -155,27 +197,31 @@ function askDiscardAll(): void {
 }
 
 export function Sidebar() {
-	const { snap, bank, library, working, swapMark, picked } = useUi();
+	const { snap, bank, library, current, working, swapMark, picked, theme } = useUi();
 	const count = editedCount();
+	const isManual = snap.midi.state === "connected" && snap.presetIndex === 0 && current === null;
+	const isDark =
+		theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+
 	return (
 		<aside id="side" class="side" aria-label="Presets" data-busy={working ? "yes" : undefined}>
-			<header>
+			<header class="side-head">
 				<h2>
 					<Icon name="preset" />
 					Presets
 				</h2>
-				<button class="btn icon" type="button" aria-label="Hide presets" onClick={() => setSide(false)}>
+				<button class="btn iconbtn" type="button" aria-label="Hide presets" onClick={() => setSide(false)}>
 					<Icon name="sidebar" />
 				</button>
 			</header>
-			{/* always there, so that the list below never moves; off while there is nothing to save */}
+
 			<div class="topbtns">
 				<button
 					id="save-all"
 					class={`btn save-all${count > 0 ? " pending" : ""}`}
 					type="button"
 					disabled={working !== null || count === 0}
-					onClick={saveAll}
+					onClick={askSaveAll}
 				>
 					{working ?? (count > 0 ? `Save all (${count})` : "Save all")}
 				</button>
@@ -189,21 +235,25 @@ export function Sidebar() {
 					Discard all
 				</button>
 			</div>
+
 			<div class="plist" data-needs-amp>
-				<div class="prow">
-					<button type="button" class="pmain" onClick={() => recall(0, "Manual mode")}>
+				<div class="prow manual-row">
+					<button
+						type="button"
+						class={`pmain${isManual ? " cur" : ""}`}
+						aria-current={isManual ? "true" : undefined}
+						onClick={() => recall(0, "Manual mode")}
+					>
 						<span class="slot">M</span>
 						<span class="nm">Manual</span>
-						<span class="sub2">the amp's own knobs</span>
+						<span class="sub2">amp knobs</span>
 					</button>
 				</div>
 				{PRESET_SLOTS.map((slot, index) => {
 					const entry = bank[index] ?? { saved: null, draft: null };
-					// a slot that was not read yet shows the name the amp gives for it
 					const full = shownSound(entry)?.name ?? snap.presetNames[index] ?? "";
 					return (
 						<Row
-							// a swapped row is drawn again, so that it slides in from where its preset was
 							key={
 								swapMark && (swapMark.a === index || swapMark.b === index) ? `${slot}-${swapMark.n}` : slot
 							}
@@ -238,10 +288,10 @@ export function Sidebar() {
 					</button>
 				</div>
 			) : (
-				<p class="hint">Drag a preset onto another to swap the two; on a touch screen, hold it, then tap.</p>
+				<p class="hint">Drag a preset onto another to swap; on touch, hold then tap.</p>
 			)}
 
-			<h3 class="libhead">Library, in this browser</h3>
+			<h3 class="libhead">Library in this browser</h3>
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: dropping is an extra; "Copy to library" is in the "more" dialog */}
 			<div
 				id="library"
@@ -275,9 +325,7 @@ export function Sidebar() {
 					Export library
 				</button>
 			</div>
-			<p class="hint">
-				This browser keeps the library, and can delete it. Export the library to keep a copy.
-			</p>
+			<p class="hint">Stored locally in this browser. Export the library for a permanent backup.</p>
 
 			<div class="ampbtns" data-needs-amp>
 				<h3 class="libhead">The current sound</h3>
@@ -302,6 +350,24 @@ export function Sidebar() {
 						Import all…
 					</button>
 				</div>
+			</div>
+
+			<div class="side-foot">
+				<button class="btn full phone-theme-btn" type="button" onClick={cycleTheme}>
+					<Icon name={isDark ? "sun" : "moon"} size={15} />
+					<span>{isDark ? "Switch to light theme" : "Switch to dark theme"}</span>
+				</button>
+				<button
+					class="btn full"
+					type="button"
+					onClick={() => {
+						if (isNarrow()) setSide(false);
+						showWelcome();
+					}}
+				>
+					<Icon name="info" size={15} />
+					<span>About Cata and tips</span>
+				</button>
 			</div>
 		</aside>
 	);

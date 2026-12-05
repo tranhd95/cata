@@ -1,20 +1,38 @@
 // One floating explanation for the whole page, for any element with a `data-tip` attribute.
-// Mouse: on hover. Touch: while a finger rests on a control (a quick tap shows nothing).
+// Mouse: on hover. Keyboard: on focus (with aria-describedby). Touch: hold briefly to read without
+// accidentally triggering a click on release.
+
+const TIP_ID = "cata-tip";
 
 let box: HTMLDivElement | null = null;
+let described: Element | null = null;
 let showTimer: number | undefined;
 let hideTimer: number | undefined;
+let suppressTarget: Element | null = null;
 
-function show(target: Element): void {
+function clearDescribed(): void {
+	if (described?.getAttribute("aria-describedby") === TIP_ID) {
+		described.removeAttribute("aria-describedby");
+	}
+	described = null;
+}
+
+function show(target: Element, attachAria = false): void {
 	const text = target.getAttribute("data-tip");
 	if (!text) return;
 	if (!box) {
 		box = document.createElement("div");
+		box.id = TIP_ID;
 		box.className = "tip";
 		box.setAttribute("role", "tooltip");
 		document.body.append(box);
 	}
 	clearTimeout(hideTimer);
+	clearDescribed();
+	if (attachAria && !target.hasAttribute("aria-describedby")) {
+		target.setAttribute("aria-describedby", TIP_ID);
+		described = target;
+	}
 	box.textContent = text;
 	box.hidden = false;
 	const at = target.getBoundingClientRect();
@@ -30,6 +48,7 @@ function hide(delay = 0): void {
 	clearTimeout(hideTimer);
 	hideTimer = window.setTimeout(() => {
 		if (box) box.hidden = true;
+		clearDescribed();
 	}, delay);
 }
 
@@ -47,14 +66,44 @@ export function installTooltips(): void {
 	document.addEventListener("pointerdown", (event) => {
 		if (event.pointerType === "mouse") return hide();
 		const target = tipTarget(event);
-		if (target?.closest(".knob")) return; // holding a knob turns it
+		if (!target || target.closest(".knob")) return; // dragging a knob turns it directly
 		clearTimeout(showTimer);
-		if (target) showTimer = window.setTimeout(() => show(target), 300);
+		showTimer = window.setTimeout(() => {
+			suppressTarget = target;
+			show(target);
+		}, 380);
 	});
+	// If a touch hold showed a tooltip, swallow the synthetic click on release so reading a tip never
+	// changes the live amp model or effect.
+	document.addEventListener(
+		"click",
+		(event) => {
+			if (!suppressTarget) return;
+			const target = tipTarget(event);
+			if (target === suppressTarget) {
+				event.preventDefault();
+				event.stopPropagation();
+			}
+			suppressTarget = null;
+		},
+		true,
+	);
 	for (const type of ["pointerup", "pointercancel"] as const) {
 		document.addEventListener(type, (event) => {
-			if (event.pointerType !== "mouse") hide(1600);
+			if (event.pointerType !== "mouse") {
+				clearTimeout(showTimer);
+				hide(1800);
+			}
 		});
 	}
+	document.addEventListener("focusin", (event) => {
+		const target = tipTarget(event);
+		if (target?.matches(":focus-visible")) show(target, true);
+		else hide();
+	});
+	document.addEventListener("focusout", () => hide());
+	document.addEventListener("keydown", (event) => {
+		if (event.key === "Escape") hide();
+	});
 	document.addEventListener("scroll", () => hide(), true);
 }

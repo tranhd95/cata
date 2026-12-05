@@ -37,6 +37,11 @@ Allow MIDI when the browser asks. **Only one editor at a time:** close Catalyst 
 this editor and any other program that talks to the amp first, and use **Disconnect** here before you
 open Catalyst Edit.
 
+**No amp at hand?** Open http://localhost:5173/?sim on the dev server. A simulated Catalyst 60
+(`src/dev/simAmp.ts`) shows up as a found amp and answers like the real one, with twelve presets. In
+the console, `simAmp.turn("gain", 80)` turns a knob on the "amp", `simAmp.unplug()` pulls the cable,
+and `simAmp.reset()` brings back its factory presets. It is not in the production build.
+
 ## Pairing a phone
 
 The computer keeps the amp; the phone becomes a remote for it. On the computer, choose **Pair a phone**.
@@ -64,11 +69,40 @@ In this folder:
 pnpm check       # lint and typecheck
 pnpm build       # production build in dist/
 pnpm serve       # dist/ and the pairing messages: node server/serve.ts, port $PORT or 8080
-pnpm test:e2e    # the page in a real browser; needs no amp and changes nothing
-pnpm test:amp    # the page against a real amp on this computer (see below)
+pnpm test:e2e       # the page in a real browser (Chromium); needs no amp and changes nothing
+pnpm test:browsers  # the same in Chromium, Firefox and WebKit
+pnpm test:amp       # the page against a real amp on this computer (see below)
 ```
 
-Run `pnpm exec playwright install chromium` once before the first browser test.
+Run `pnpm exec playwright install chromium firefox webkit` once before the first browser test. CI runs
+the page tests in all three engines on every push and pull request; the amp tests run only here.
+
+WebKit is the engine of Safari and of every browser on an iPhone, but Playwright's WebKit is not Safari
+itself. On Windows, its WebKit has no WebRTC and its Firefox finds no network address on a localhost
+page, so the pairing tests skip themselves in those two there; on Linux (CI) and macOS they run.
+
+On some Windows builds Playwright's Firefox does not start from its usual folder under `AppData\Local`
+("side-by-side configuration is incorrect"). Install the browsers elsewhere and point Playwright there:
+
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH = "$HOME\.cache\ms-playwright"
+pnpm exec playwright install chromium firefox webkit
+pnpm test:browsers
+```
+
+Set `PLAYWRIGHT_BROWSERS_PATH` as a user environment variable to keep it.
+
+### Before a release, on real phones
+
+Emulated phones miss some things, iPhone Safari most of all. A few minutes on a real iPhone and a real
+Android phone, on the same Wi-Fi as the computer with the amp:
+
+1. Pair by scanning the QR code, then again by typing the six digits. Once with Cata open in Chrome
+   or Edge on the computer, once in Firefox.
+2. Turn a knob on the phone: the amp follows. Turn one on the amp: the phone follows.
+3. Load another preset, change something, save it; discard a change.
+4. Turn the phone sideways and back; lock it for a minute and unlock: it reconnects, or says how to.
+5. Nothing sticks out past the screen edge, and every button is easy to hit with a thumb.
 
 To host it, serve `dist/` over HTTPS and pass `/pair` requests to `server/serve.ts` (or run that
 server behind the HTTPS proxy for everything). Without `/pair` the page works, except pairing.

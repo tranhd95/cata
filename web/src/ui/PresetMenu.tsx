@@ -2,8 +2,10 @@
 // Swapping two presets is done by dragging one onto the other in the list.
 
 import { isEdited, PRESET_SLOTS, shownSound } from "cata-core";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
+import { fmt, fullLabel } from "./describe.ts";
 import { download, withoutSlot } from "./files.ts";
+import { useDialogFocus } from "./focus.ts";
 import {
 	copyTo,
 	copyToLibrary,
@@ -12,12 +14,15 @@ import {
 	type Ref,
 	removeFromLibrary,
 	rename,
+	sameRef,
 	save,
 } from "./manager.ts";
-import { toast, useUi } from "./store.ts";
+import { ask, changedKeys, getUi, savedValue, toast, useUi } from "./store.ts";
 
 export function PresetMenu({ target, close }: { target: Ref; close: () => void }) {
 	const { bank, snap } = useUi();
+	const sheet = useRef<HTMLDivElement>(null);
+	useDialogFocus(sheet, true);
 	const connected = snap.midi.state === "connected";
 	const entry = entryOf(target);
 	const sound = shownSound(entry);
@@ -31,7 +36,7 @@ export function PresetMenu({ target, close }: { target: Ref; close: () => void }
 	};
 
 	return (
-		<div class="sheet wide" role="dialog" aria-modal="true" aria-label={title}>
+		<div class="sheet wide" ref={sheet} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}>
 			<header>
 				<h2>{title}</h2>
 				<button class="btn" type="button" onClick={close}>
@@ -66,14 +71,55 @@ export function PresetMenu({ target, close }: { target: Ref; close: () => void }
 					</button>
 					{isEdited(entry) && (
 						<>
-							<button class="btn" type="button" onClick={() => act(() => discard(target))}>
+							<button
+								class="btn"
+								type="button"
+								onClick={() => {
+									close();
+									ask({
+										title: `Discard changes to ${title}?`,
+										lines: ["!All unsaved edits in this preset will return to its saved version."],
+										action: "Discard changes",
+										working: "Going back",
+										run: () => discard(target),
+									});
+								}}
+							>
 								Discard changes
 							</button>
 							<button
 								class="apply"
 								type="button"
 								disabled={inSlot && !connected}
-								onClick={() => act(() => save(target))}
+								onClick={() => {
+									close();
+									const ui = getUi();
+									const rows = sameRef(ui.current, target)
+										? changedKeys(ui).map((key) => ({
+												label: fullLabel(ui.snap, key),
+												was: fmt(ui.snap, key, savedValue(ui, key)),
+												now: fmt(ui.snap, key),
+											}))
+										: [];
+									ask({
+										title: inSlot ? `Save changes to ${title}?` : "Save changes in the library?",
+										lines: [
+											...(rows.length > 0
+												? [
+														`${rows.length} change${rows.length > 1 ? "s" : ""} since it was saved:`,
+														{ changes: rows },
+													]
+												: [
+														inSlot
+															? `This writes your modified draft into ${title} on the amp.`
+															: "This updates the saved version in your browser library.",
+													]),
+										],
+										action: inSlot ? `Save to ${PRESET_SLOTS[target.index]}` : "Save in library",
+										working: "Saving",
+										run: () => save(target),
+									});
+								}}
 							>
 								{inSlot ? "Save to the amp" : "Save in the library"}
 							</button>
@@ -83,8 +129,8 @@ export function PresetMenu({ target, close }: { target: Ref; close: () => void }
 				{isEdited(entry) && (
 					<p class="hint">
 						{inSlot
-							? "Not saved to the amp. The amp still has the old version."
-							: "Not saved. The library still has the old version."}
+							? "Not saved to the amp yet. The amp still holds the previous version."
+							: "Not saved yet. The library still holds the previous version."}
 					</p>
 				)}
 
@@ -110,8 +156,8 @@ export function PresetMenu({ target, close }: { target: Ref; close: () => void }
 					))}
 				</div>
 				<p class="hint">
-					The slot turns yellow. The amp does not change until you save. To swap two presets, drag one onto
-					the other.
+					The destination slot stays a draft until you save. Drag a preset onto another in the sidebar to swap
+					them.
 				</p>
 
 				<div class="actions">
@@ -141,7 +187,23 @@ export function PresetMenu({ target, close }: { target: Ref; close: () => void }
 							>
 								Export as file
 							</button>
-							<button class="btn" type="button" onClick={() => act(() => removeFromLibrary(target.id))}>
+							<button
+								class="btn danger"
+								type="button"
+								onClick={() => {
+									close();
+									ask({
+										title: `Delete “${sound?.name || "Library preset"}”?`,
+										lines: ["!This removes the preset from your browser library permanently."],
+										action: "Delete preset",
+										working: "Deleting",
+										run: async () => {
+											removeFromLibrary(target.id);
+											toast("Preset deleted from library.");
+										},
+									});
+								}}
+							>
 								Delete from library
 							</button>
 						</>

@@ -1,13 +1,24 @@
-import { type Browser, devices, expect, type Page, test } from "@playwright/test";
+import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { WELCOMED } from "../playwright.config.ts";
+import { phoneOf } from "./devices.ts";
 
 // Pairing two tabs on this computer: one plays the computer, the other a phone. No amp is needed.
 
+/** The phones a test opened, closed after it so that their connections do not run on. */
+const phones: BrowserContext[] = [];
+test.afterEach(async () => {
+	for (const context of phones.splice(0)) await context.close();
+});
+
 async function phone(browser: Browser, url = "/"): Promise<Page> {
-	const { defaultBrowserType: _, ...pixel } = devices["Pixel 7"];
-	const page = await (
-		await browser.newContext({ ...pixel, baseURL: "http://localhost:5173", storageState: WELCOMED })
-	).newPage();
+	const name = browser.browserType().name();
+	const context = await browser.newContext({
+		...phoneOf(name),
+		baseURL: "http://localhost:5173",
+		storageState: WELCOMED,
+	});
+	phones.push(context);
+	const page = await context.newPage();
 	await page.goto(url);
 	return page;
 }
@@ -38,6 +49,29 @@ async function pairAgain(computer: Page): Promise<{ link: string; code: string }
 	expect(code).toMatch(/^\d{6}$/);
 	return { link: (await qr.getAttribute("data-link")) ?? "", code };
 }
+
+// Pairing needs WebRTC that finds this computer's address, on the page itself. On Windows, Playwright's
+// WebKit has no WebRTC, and its Firefox finds no address on a localhost page (it does on a blank one).
+// CI runs on Linux, where both work. Where it cannot work, the tests are skipped, not failed.
+test.beforeEach(async ({ page }) => {
+	await page.goto("/");
+	const usable = await page.evaluate(async () => {
+		if (typeof RTCPeerConnection === "undefined") return false;
+		const pc = new RTCPeerConnection({ iceServers: [] });
+		pc.createDataChannel("probe");
+		const found = new Promise<boolean>((resolve) => {
+			setTimeout(() => resolve(false), 3000);
+			pc.onicecandidate = (event) => {
+				if (event.candidate?.candidate) resolve(true);
+			};
+		});
+		await pc.setLocalDescription();
+		const result = await found;
+		pc.close();
+		return result;
+	});
+	test.skip(!usable, "WebRTC in this browser build finds no network address here.");
+});
 
 const pairedPhone = (handset: Page) =>
 	expect(handset.locator("#status")).toHaveText("The computer is not connected to the amp.", {

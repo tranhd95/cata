@@ -53,6 +53,7 @@ test("a first visit shows the welcome; “Don't show this again” keeps it clos
 	await page.getByRole("button", { name: "Look around first" }).click();
 	await page.getByRole("button", { name: "About and tips" }).click();
 	await expect(welcome).toBeVisible();
+	await page.context().close();
 });
 
 test("without an amp, the start sheet offers both ways in; Connect opens it again", async ({ page }) => {

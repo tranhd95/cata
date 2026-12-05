@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 	<title>Cata</title>
-	<rect width="512" height="512" rx="112" fill="#161514"/>
-	<path d="M256 86 403.2 171v170L256 426 108.8 341V171Z" fill="none" stroke="#f0ebe3" stroke-width="24" stroke-linejoin="round"/>
-	<path d="M282 120 186 278h66l-26 114 104-170h-70z" transform="translate(256 256) scale(0.82) translate(-258 -256)" fill="#ff7a3d" stroke="#ff7a3d" stroke-width="12" stroke-linejoin="round"/>
+	<rect width="512" height="512" rx="112" fill="#0e1116"/>
+	<path d="M256 86 403.2 171v170L256 426 108.8 341V171Z" fill="none" stroke="#e5eaf1" stroke-width="24" stroke-linejoin="round"/>
+	<path d="M282 120 186 278h66l-26 114 104-170h-70z" transform="translate(256 256) scale(0.82) translate(-258 -256)" fill="#3b82f6" stroke="#3b82f6" stroke-width="12" stroke-linejoin="round"/>
 </svg>

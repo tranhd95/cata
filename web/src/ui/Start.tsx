@@ -1,17 +1,16 @@
-// The way in, while this page has no amp: two halves. Connect an amp to this device by USB, or pair
-// with a computer that has one, to use this device as its remote. It shows after the welcome, on each
-// visit until something is connected, and again from the header's Connect button.
+// The way in, while this page has no amp: connect by USB or pair with a computer that has one.
+// On phones or browsers without Web MIDI, phone pairing leads automatically.
 
 import { type AmpInfo, TESTED } from "cata-core";
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { remote } from "../device.ts";
+import { useDialogFocus } from "./focus.ts";
 import { Icon } from "./Icon.tsx";
-import { JoinForm } from "./Pair.tsx";
+import { canScan, JoinForm } from "./Pair.tsx";
 import { connectOrRead, useUi } from "./store.ts";
 import { welcomeShowing } from "./Welcome.tsx";
 
-// After the welcome, if that is showing; at once otherwise.
 let open = !remote && !welcomeShowing();
 const listeners = new Set<() => void>();
 
@@ -27,14 +26,21 @@ window.addEventListener("cata:welcome-closed", () => {
 export const openStart = () => set(true);
 export const closeStart = () => set(false);
 
-const hasMidi = () => "requestMIDIAccess" in navigator;
+/** The simulated amp (dev server, ?sim) needs no Web MIDI, so it works in every browser. */
+const simulated = import.meta.env.DEV && new URLSearchParams(location.search).has("sim");
+const hasMidi = () => simulated || "requestMIDIAccess" in navigator;
 
-function Half(props: { icon: "amp" | "phone"; title: string; children: ComponentChildren }) {
+function Half(props: {
+	icon: "amp" | "phone";
+	title: string;
+	kind: "usb" | "pair";
+	children: ComponentChildren;
+}) {
 	return (
-		<section class="half" aria-label={props.title}>
+		<section class={`half ${props.kind}-half`} aria-label={props.title}>
 			<div class="halfhead">
 				<span class="halficon">
-					<Icon name={props.icon} size={28} />
+					<Icon name={props.icon} size={22} />
 				</span>
 				<h3>{props.title}</h3>
 			</div>
@@ -48,7 +54,7 @@ function AmpRow(props: { name: string; info: AmpInfo | null | undefined }) {
 	const { info } = props;
 	return (
 		<>
-			<span class="dot on pulse" aria-hidden="true" />
+			<span class="dot on" aria-hidden="true" />
 			<b class="aname">{props.name}</b>
 			<span class="afw">
 				{info === undefined
@@ -79,9 +85,9 @@ function ConnectHalf() {
 	let list: ComponentChildren;
 	let button: ComponentChildren;
 	if (!hasMidi()) {
-		list = <p class="warn">This browser cannot use MIDI. Use Chrome or Edge, or pair with a computer.</p>;
+		list = <p class="warn">This browser has no Web MIDI. Use Chrome or Edge, or pair with a computer.</p>;
 	} else if (amps === null) {
-		list = <p class="hint">The browser asks to allow MIDI devices. Select “Allow”.</p>;
+		list = <p class="hint">Select “Allow” when the browser asks for MIDI device access.</p>;
 		button = (
 			<button class="apply big" type="button" disabled={connecting} onClick={() => void connectOrRead()}>
 				{connecting ? "Connecting…" : "Connect"}
@@ -129,11 +135,11 @@ function ConnectHalf() {
 		);
 	}
 	return (
-		<Half icon="amp" title="Connect the amp">
+		<Half icon="amp" title="Connect the amp" kind="usb">
 			<ol class="steps">
-				<li>Connect the amp to this device with a USB cable.</li>
-				<li>Turn the amp on.</li>
-				<li>Close Catalyst Edit.</li>
+				<li>Plug the amp in over USB.</li>
+				<li>Power the amp on.</li>
+				<li>Close Catalyst Edit before connecting.</li>
 			</ol>
 			<div class="halfend">
 				{list}
@@ -149,52 +155,82 @@ function ConnectHalf() {
 		</Half>
 	);
 }
+
+function PairHalf() {
+	return (
+		<Half icon="phone" title="Pair with a computer" kind="pair">
+			<ol class="steps">
+				<li>Join the same local Wi-Fi network with any VPN turned off.</li>
+				<li>On the computer connected to the amp, open Cata and select “Pair a phone”.</li>
+				<li>
+					{canScan()
+						? "Scan the QR code below, or enter the 6-digit pairing code."
+						: "Scan the QR code with your phone camera, or enter the 6 digits below."}
+				</li>
+			</ol>
+			<div class="halfend">
+				<JoinForm intro={false} />
+			</div>
+		</Half>
+	);
+}
+
 export function Start() {
 	const [, redraw] = useState(0);
+	const [narrow, setNarrow] = useState(() => window.innerWidth <= 760);
 	const { snap } = useUi();
 	const connected = snap.midi.state === "connected";
+	const visible = open && !remote && !connected;
+	const sheet = useRef<HTMLDivElement>(null);
+	useDialogFocus(sheet, visible);
+
 	useEffect(() => {
 		const listener = () => redraw((n) => n + 1);
 		listeners.add(listener);
-		return () => void listeners.delete(listener);
+		const onResize = () => setNarrow(window.innerWidth <= 760);
+		window.addEventListener("resize", onResize);
+		return () => {
+			listeners.delete(listener);
+			window.removeEventListener("resize", onResize);
+		};
 	}, []);
-	// Once the amp is connected there is nothing to choose.
 	useEffect(() => {
 		if (connected && open) set(false);
 	}, [connected]);
 	useEffect(() => {
-		if (!open) return;
+		if (!visible) return;
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key === "Escape") set(false);
 		};
 		document.addEventListener("keydown", onKey);
 		return () => document.removeEventListener("keydown", onKey);
-	});
-	if (!open || remote || connected) return null;
+	}, [visible]);
+
+	if (!visible) return null;
+	const phoneFirst = !hasMidi() || narrow;
+
 	return (
 		<div class="modal start">
-			<div class="sheet startsheet" role="dialog" aria-modal="true" aria-labelledby="start-title">
+			<div
+				class="sheet startsheet"
+				ref={sheet}
+				tabIndex={-1}
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="start-title"
+			>
 				<header>
 					<h2 id="start-title">
-						<img src="/icon.svg" alt="" width="34" height="34" />
+						<img src="/icon.svg" alt="" width="30" height="30" />
 						How do you want to start?
 					</h2>
 				</header>
-				<div class="halves">
-					<ConnectHalf />
+				<div class={`halves${phoneFirst ? " phone-first" : ""}`}>
+					{phoneFirst ? <PairHalf /> : <ConnectHalf />}
 					<div class="or" aria-hidden="true">
 						<span>or</span>
 					</div>
-					<Half icon="phone" title="Pair with a computer">
-						<ol class="steps">
-							<li>Connect both devices to the same Wi-Fi. Turn off any VPN.</li>
-							<li>On the computer with the amp, open Cata and select “Pair a phone”.</li>
-							<li>Scan the code, or type the 6 digits below.</li>
-						</ol>
-						<div class="halfend">
-							<JoinForm intro={false} />
-						</div>
-					</Half>
+					{phoneFirst ? <ConnectHalf /> : <PairHalf />}
 				</div>
 				<div class="startfoot">
 					<button class="linkbtn" type="button" onClick={() => set(false)}>

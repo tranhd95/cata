@@ -23,6 +23,15 @@ import { slotWritten } from "./manager.ts";
 /** A control's address: "gain" for a main control, "fx2/Decay" for an advanced setting. */
 export type Key = ParamName | `${Section}/${string}`;
 export type Value = number | boolean | string;
+export type ThemeMode = "system" | "light" | "dark";
+export type PhonePage = "gate" | "fx1" | "amp" | "fx2" | "out";
+
+export interface ActiveKnobHud {
+	label: string;
+	value: string;
+	was?: string;
+	baseline?: string;
+}
 
 export interface PickerState {
 	key: Key;
@@ -39,9 +48,12 @@ export interface SaveState {
 /** A question before something that cannot be taken back; it stays open and shows progress while it runs. */
 export interface AskState {
 	title: string;
-	/** Paragraphs (a leading "!" marks a warning), or a list of [slot, name] rows. */
 	/** Text (a leading ! makes it a warning), rows of presets (slot, name), or a list of changes. */
-	lines: readonly (string | readonly (readonly [string, string])[] | { changes: readonly Change[] })[];
+	lines: readonly (
+		| string
+		| readonly (readonly [string, string])[]
+		| { changes: readonly Change[]; title?: string }
+	)[];
 	action: string;
 	/**
 	 * A second choice. Usually something to do before the action, such as making a copy of what is about
@@ -71,7 +83,16 @@ export interface Ui {
 	/** The effect category whose models are being browsed in each slot, when it is not the loaded one. */
 	browse: Partial<Record<Slot, string>>;
 	sideOpen: boolean;
+	sideWidth: number;
 	reading: boolean;
+	/** Explicit theme override or "system" to follow OS preference. */
+	theme: ThemeMode;
+	/** Active section on phone viewports. */
+	phonePage: PhonePage;
+	/** Live value HUD displayed above the finger while turning a knob. */
+	activeKnob: ActiveKnobHud | null;
+	/** Number of reversible parameter edits in the in-session undo stack. */
+	undoCount: number;
 	/** The twelve presets on the amp: what is saved in each, and its draft. */
 	bank: Entry[];
 	/** Presets kept in this browser. */
@@ -93,6 +114,9 @@ export interface Ui {
 }
 
 const SIDE_KEY = "cata.sidebar";
+const WIDTH_KEY = "cata.sidebar.width";
+const THEME_KEY = "cata.theme";
+export const SIDE_WIDTH = { min: 240, max: 640 };
 export const isNarrow = () => window.innerWidth < 1000;
 
 function sideDefault(): boolean {
@@ -105,6 +129,36 @@ function sideDefault(): boolean {
 	return !isNarrow(); // open by default where there is room for it
 }
 
+function initialWidth(): number {
+	try {
+		const kept = Number(localStorage.getItem(WIDTH_KEY));
+		if (kept >= SIDE_WIDTH.min && kept <= SIDE_WIDTH.max) return Math.round(kept);
+	} catch {
+		// fall back to default
+	}
+	return 284;
+}
+
+function initialTheme(): ThemeMode {
+	try {
+		const saved = localStorage.getItem(THEME_KEY);
+		if (saved === "light" || saved === "dark" || saved === "system") return saved;
+	} catch {
+		// fall back to system
+	}
+	return "system";
+}
+
+function applyTheme(mode: ThemeMode): void {
+	if (mode === "system") delete document.documentElement.dataset.theme;
+	else document.documentElement.dataset.theme = mode;
+}
+
+const startTheme = initialTheme();
+applyTheme(startTheme);
+const startWidth = initialWidth();
+document.documentElement.style.setProperty("--side-w", `${startWidth}px`);
+
 let ui: Ui = {
 	snap: device.snapshot(),
 	toast: null,
@@ -113,7 +167,12 @@ let ui: Ui = {
 	ask: null,
 	browse: {},
 	sideOpen: sideDefault(),
+	sideWidth: startWidth,
 	reading: false,
+	theme: startTheme,
+	phonePage: "amp",
+	activeKnob: null,
+	undoCount: 0,
 	bank: PRESET_SLOTS.map(() => ({ saved: null, draft: null })),
 	library: [],
 	current: null,
@@ -144,6 +203,33 @@ export function useUi(): Ui {
 	return ui;
 }
 
+// ---- theme & phone navigation -----------------------------------------------
+
+export function setTheme(mode: ThemeMode): void {
+	applyTheme(mode);
+	try {
+		localStorage.setItem(THEME_KEY, mode);
+	} catch {
+		// not remembered
+	}
+	update({ theme: mode });
+}
+
+export function cycleTheme(): void {
+	const darkNow =
+		ui.theme === "dark" ||
+		(ui.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+	setTheme(darkNow ? "light" : "dark");
+}
+
+export function setPhonePage(phonePage: PhonePage): void {
+	update({ phonePage });
+}
+
+export function setActiveKnob(activeKnob: ActiveKnobHud | null): void {
+	update({ activeKnob });
+}
+
 // ---- messages ---------------------------------------------------------------
 
 let toastTimer: number | undefined;
@@ -152,6 +238,11 @@ export function toast(text: string, kind: "ok" | "bad" = "ok"): void {
 	clearTimeout(toastTimer);
 	update({ toast: { text, kind } });
 	toastTimer = window.setTimeout(() => update({ toast: null }), kind === "bad" ? 8000 : 4000);
+}
+
+export function dismissToast(): void {
+	clearTimeout(toastTimer);
+	update({ toast: null });
 }
 
 export const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -194,6 +285,42 @@ export function valueAt(snap: Snapshot, key: Key): Value | undefined {
 // While a knob is dragged, what the amp reports is left out, so that the knob does not jump under the
 // hand. A drag ends with a send, and the amp's answer to that brings a fresh report.
 let dragging = false;
+
+// In-session parameter undo history (coalesces continuous knob drags into one step).
+const MAX_UNDO = 50;
+const undoStack: { key: Key; prev: Value }[] = [];
+let dragOrigin: { key: Key; prev: Value } | null = null;
+
+export function beginUndoGesture(key: Key): void {
+	const prev = valueAt(ui.snap, key);
+	if (prev !== undefined) dragOrigin = { key, prev };
+}
+
+export function commitUndoGesture(key: Key): void {
+	if (dragOrigin && dragOrigin.key === key) {
+		const now = valueAt(ui.snap, key);
+		if (now !== undefined && now !== dragOrigin.prev) {
+			undoStack.push(dragOrigin);
+			if (undoStack.length > MAX_UNDO) undoStack.shift();
+			update({ undoCount: undoStack.length });
+		}
+	}
+	dragOrigin = null;
+}
+
+export function clearUndo(): void {
+	undoStack.length = 0;
+	dragOrigin = null;
+	if (ui.undoCount !== 0) update({ undoCount: 0 });
+}
+
+export function undoLast(): void {
+	const item = undoStack.pop();
+	if (!item) return;
+	update({ undoCount: undoStack.length });
+	setValue(item.key, item.prev, false, true);
+	toast("Undid last change.");
+}
 
 // A change made here is shown at once, but the amp confirms it a moment later, and each confirmation
 // carries the amp's state as of that change. So for a short while after a change, what the amp reports
@@ -256,11 +383,21 @@ function flush(): void {
  * A change made by the user: shown at once and sent to the amp. With `live` (a knob being dragged) the
  * sends are spaced out, so that the amp gets the latest value and not every step on the way.
  */
-export function setValue(key: Key, value: Value, live = false): void {
+export function setValue(key: Key, value: Value, live = false, skipUndo = false): void {
+	if (!live && !skipUndo && !dragOrigin) {
+		const prev = valueAt(ui.snap, key);
+		if (prev !== undefined && prev !== value) {
+			undoStack.push({ key, prev });
+			if (undoStack.length > MAX_UNDO) undoStack.shift();
+		}
+	}
 	recent.set(key, { value, at: Date.now() });
 	// another model has other settings: what was set on the old one no longer applies
 	if (key === "fx1Model" || key === "fx2Model" || key === "amp") recent.clear();
-	update({ snap: { ...ui.snap, state: withValue(ui.snap.state, key, value) } });
+	update({
+		snap: { ...ui.snap, state: withValue(ui.snap.state, key, value) },
+		undoCount: undoStack.length,
+	});
 	pending.set(key, value);
 	if (live) {
 		sendTimer ??= window.setTimeout(flush, 70);
@@ -284,16 +421,21 @@ function savedStateOf(now: Ui): AmpState | null {
 	if (!entry?.draft || !entry.saved) return null;
 	if (savedOf !== entry.saved) {
 		savedOf = entry.saved;
-		try {
-			const stored = toneToItems(entry.saved.tone).items.map(
-				([id, type, value]) => [id, type === ValueType.Bool ? value !== 0 : value] as const,
-			);
-			savedState = absorb(emptyState(), new Map(stored));
-		} catch {
-			savedState = null;
-		}
+		savedState = stateOf(entry.saved);
 	}
 	return savedState;
+}
+
+/** A stored sound in the units the panel shows; null if it cannot be read. */
+export function stateOf(sound: Sound): AmpState | null {
+	try {
+		const stored = toneToItems(sound.tone).items.map(
+			([id, type, value]) => [id, type === ValueType.Bool ? value !== 0 : value] as const,
+		);
+		return absorb(emptyState(), new Map(stored));
+	} catch {
+		return null;
+	}
 }
 
 /** The saved value of a control, when it differs from what shows now; undefined when it is the same. */
@@ -325,25 +467,16 @@ export function changedKeys(now: Ui): Key[] {
 
 // ---- the sidebar's width ------------------------------------------------------------------
 
-const WIDTH_KEY = "cata.sidebar.width";
-export const SIDE_WIDTH = { min: 240, max: 640 };
-
 export function setSideWidth(pixels: number, keep = false): void {
 	const width = Math.round(Math.max(SIDE_WIDTH.min, Math.min(SIDE_WIDTH.max, pixels)));
 	document.documentElement.style.setProperty("--side-w", `${width}px`);
+	update({ sideWidth: width });
 	if (!keep) return;
 	try {
 		localStorage.setItem(WIDTH_KEY, String(width));
 	} catch {
 		// not remembered
 	}
-}
-
-try {
-	const kept = Number(localStorage.getItem(WIDTH_KEY));
-	if (kept) setSideWidth(kept);
-} catch {
-	// the default width from the stylesheet applies
 }
 
 // ---- connection and presets ----------------------------------------------------
@@ -363,6 +496,7 @@ export async function connectOrRead(id?: string): Promise<void> {
 
 /** Let go of the amp, so that another editor (Catalyst Edit) can have it. */
 export async function disconnect(): Promise<void> {
+	clearUndo();
 	await attempt(() => device.disconnect());
 }
 
@@ -378,6 +512,7 @@ export function setSide(open: boolean): void {
 /** Load a preset: 0 = Manual, 1-12 = 1A ... 6B. */
 export async function recall(index: number, label: string): Promise<void> {
 	if (isNarrow()) setSide(false); // on a narrow screen the sidebar covers the panel, so get out of the way
+	clearUndo();
 	await attempt(async () => {
 		await device.recall(index);
 		toast(`Recalled ${label}.`);

@@ -45,6 +45,10 @@ function amps(access: MIDIAccess): { output: MIDIOutput; input: MIDIInput; name:
  * Calls back with null while that is not known.
  */
 export async function watchAmps(report: (found: FoundAmp[] | null) => void): Promise<void> {
+	if (import.meta.env.DEV) {
+		const { simOn, SIM_AMP } = await import("./dev/simAmp.ts");
+		if (simOn) return report([SIM_AMP]);
+	}
 	if (!("requestMIDIAccess" in navigator)) return report(null);
 	try {
 		const permission = await navigator.permissions.query({
@@ -70,6 +74,10 @@ export async function watchAmps(report: (found: FoundAmp[] | null) => void): Pro
  * is. The browser shows a permission prompt the first time, because the editor protocol uses SysEx.
  */
 export async function openAmp(id?: string): Promise<AmpPorts> {
+	if (import.meta.env.DEV) {
+		const { simOn, simAmp, SIM_ID } = await import("./dev/simAmp.ts");
+		if (simOn && (!id || id === SIM_ID)) return simAmp.ports();
+	}
 	if (!("requestMIDIAccess" in navigator)) {
 		throw new MidiUnavailable("This browser has no Web MIDI. Use Chrome or Edge.");
 	}

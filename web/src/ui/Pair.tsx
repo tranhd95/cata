@@ -1,5 +1,5 @@
-// Pairing, on screen. On the computer: a button, and a dialog with the code to scan. On the phone: a way
-// to scan or type that code, and what the connection to the computer is doing.
+// Pairing, on screen. On the computer: a button, and a dialog with the QR code, copy helpers, and
+// 10-minute countdown. On the phone: scan or type that code, and live connection state.
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -8,15 +8,17 @@ import { showPairDialog, startPairing, stopPairing, usePairHost } from "../pair/
 import { PAIR_LINK } from "../pair/remote.ts";
 import { qrPath } from "../qr.ts";
 import { useCelebration } from "./celebrate.ts";
+import { useDialogFocus } from "./focus.ts";
 import { Icon } from "./Icon.tsx";
-import { useUi } from "./store.ts";
+import { toast, useUi } from "./store.ts";
+
+const PAIR_TTL_SEC = 600;
 
 /** The computer's button: pair a phone, or see the paired one. */
 export function PairButton() {
 	const { state } = usePairHost();
 	const { snap } = useUi();
 	if (remote) return null;
-	// Pairing a phone needs the amp here; until then, the start sheet offers both ways in.
 	if (snap.midi.state !== "connected" && state.kind === "off") return null;
 	const paired = state.kind === "paired";
 	const away = state.kind === "lost";
@@ -52,12 +54,71 @@ function Qr({ text }: { text: string }) {
 	);
 }
 
+function WaitingBody({ url, code }: { url: string; code: string }) {
+	const [remaining, setRemaining] = useState(PAIR_TTL_SEC);
+	const [copied, setCopied] = useState<"code" | "link" | null>(null);
+
+	useEffect(() => {
+		setRemaining(PAIR_TTL_SEC);
+		const timer = window.setInterval(() => {
+			setRemaining((sec) => (sec > 0 ? sec - 1 : 0));
+		}, 1000);
+		return () => clearInterval(timer);
+	}, [code]);
+
+	const copyText = async (kind: "code" | "link", text: string) => {
+		try {
+			await navigator.clipboard.writeText(text);
+			setCopied(kind);
+			window.setTimeout(() => setCopied(null), 1800);
+		} catch {
+			toast("Could not access clipboard.", "bad");
+		}
+	};
+
+	const mins = Math.floor(remaining / 60);
+	const secs = String(remaining % 60).padStart(2, "0");
+
+	return (
+		<div class="pairwait">
+			<Qr text={url} />
+			<div class="pairtext">
+				<p>Scan this QR code with your phone camera, or open Cata on your phone and enter:</p>
+				<div class="paircode-row">
+					<p class="paircode">
+						{code.slice(0, 3)} {code.slice(3)}
+					</p>
+					<span class="pair-ttl" role="timer" aria-label={`Code expires in ${mins} minutes ${secs} seconds`}>
+						{mins}:{secs}
+					</span>
+				</div>
+				<div class="pair-copy-acts">
+					<button class="btn" type="button" onClick={() => void copyText("code", code)}>
+						<Icon name={copied === "code" ? "check" : "copy"} size={14} />
+						<span>{copied === "code" ? "Code copied" : "Copy code"}</span>
+					</button>
+					<button class="btn" type="button" onClick={() => void copyText("link", url)}>
+						<Icon name={copied === "link" ? "check" : "copy"} size={14} />
+						<span>{copied === "link" ? "Link copied" : "Copy link"}</span>
+					</button>
+				</div>
+				<ul class="hints">
+					<li>Both devices must be on the same Wi-Fi with any VPN turned off.</li>
+					<li>Single-use code valid for 10 minutes. Show it only to your phone.</li>
+				</ul>
+			</div>
+		</div>
+	);
+}
+
 /** The computer's dialog: the code, and the paired phone. */
 export function PairDialog() {
 	const { state, dialog } = usePairHost();
 	const open = dialog && state.kind !== "off" && !remote;
 	const waiting = state.kind === "starting" || state.kind === "waiting";
 	const close = () => (waiting || state.kind === "error" ? void stopPairing() : showPairDialog(false));
+	const sheet = useRef<HTMLDivElement>(null);
+	useDialogFocus(sheet, open);
 
 	useEffect(() => {
 		if (!open) return;
@@ -83,26 +144,10 @@ export function PairDialog() {
 	);
 	switch (state.kind) {
 		case "starting":
-			body = <p class="hint">Getting a code…</p>;
+			body = <p class="hint">Getting a pairing code…</p>;
 			break;
 		case "waiting":
-			body = (
-				<div class="pairwait">
-					<Qr text={state.url} />
-					<div class="pairtext">
-						<p>Scan this code with the phone. Or open Cata on the phone and type:</p>
-						<p class="paircode">
-							{state.code.slice(0, 3)} {state.code.slice(3)}
-						</p>
-						<ul class="hints">
-							<li>Both devices must be on the same Wi-Fi.</li>
-							<li>Turn off any VPN on both devices.</li>
-							<li>The code works one time, for 10 minutes.</li>
-							<li>Anyone with this code can connect. Show it only to your phone.</li>
-						</ul>
-					</div>
-				</div>
-			);
+			body = <WaitingBody url={state.url} code={state.code} />;
 			break;
 		case "connecting":
 			body = <p class="hint">Connecting to {state.name}…</p>;
@@ -112,7 +157,7 @@ export function PairDialog() {
 			body = (
 				<>
 					<p>
-						<b>{state.name}</b> is paired. It can do all that this page can. Keep this tab open.
+						<b>{state.name}</b> is paired and has full control of the amp. Keep this tab open.
 					</p>
 					{done}
 				</>
@@ -123,7 +168,7 @@ export function PairDialog() {
 			body = (
 				<>
 					<p>
-						<b>{state.name}</b> lost the connection. It connects again by itself while this tab is open.
+						<b>{state.name}</b> lost the connection. It reconnects automatically while this tab stays open.
 					</p>
 					{done}
 				</>
@@ -152,7 +197,14 @@ export function PairDialog() {
 				if (event.target === event.currentTarget) close();
 			}}
 		>
-			<div class="sheet pairsheet" role="dialog" aria-modal="true" aria-label={title}>
+			<div
+				class="sheet pairsheet"
+				ref={sheet}
+				tabIndex={-1}
+				role="dialog"
+				aria-modal="true"
+				aria-label={title}
+			>
 				<header>
 					<h2>{title}</h2>
 					<button class="btn" type="button" onClick={close}>
@@ -167,13 +219,11 @@ export function PairDialog() {
 
 // ---- the phone: scan or type the computer's code ----------------------------------------------------
 
-/** Pair this tab with the code: a paired tab switches over; a plain one reloads as a paired one. */
 function pairWith(code: string): void {
 	if (remote) remote.pairWith(code);
-	else location.hash = `pair=${code}`; // device.ts starts the pairing on that change
+	else location.hash = `pair=${code}`;
 }
 
-/** The code in a scanned pairing link, if it is one for this site. */
 function codeFrom(text: string): string | null {
 	try {
 		const url = new URL(text);
@@ -185,9 +235,8 @@ function codeFrom(text: string): string | null {
 }
 
 /** Can this browser scan a code inside the page? Chrome on Android can; it needs HTTPS for the camera. */
-const canScan = () => "BarcodeDetector" in window && Boolean(navigator.mediaDevices?.getUserMedia);
+export const canScan = () => "BarcodeDetector" in window && Boolean(navigator.mediaDevices?.getUserMedia);
 
-/** The camera, until it sees the computer's code. */
 function Scanner({ onCode }: { onCode: (code: string) => void }) {
 	const video = useRef<HTMLVideoElement>(null);
 	const [problem, setProblem] = useState<string | null>(null);
@@ -207,7 +256,7 @@ function Scanner({ onCode }: { onCode: (code: string) => void }) {
 					audio: false,
 				});
 			} catch {
-				setProblem("No camera. Allow the camera for this site, or type the code.");
+				setProblem("No camera access. Allow the camera for this site, or type the 6 digits.");
 				return;
 			}
 			const element = video.current;
@@ -254,7 +303,9 @@ export function JoinForm({ intro = true }: { intro?: boolean }) {
 	return (
 		<div class="pairentry">
 			{intro && (
-				<p>On the computer, open Cata and select “Pair a phone”. Then scan the code, or type the 6 digits.</p>
+				<p>
+					On the computer, open Cata and select “Pair a phone”. Then scan the QR code, or enter the 6 digits.
+				</p>
 			)}
 			{scanning ? (
 				<Scanner onCode={pairWith} />
@@ -291,9 +342,18 @@ export function JoinForm({ intro = true }: { intro?: boolean }) {
 }
 
 function PhoneSheet({ title, children }: { title: string; children: ComponentChildren }) {
+	const sheet = useRef<HTMLDivElement>(null);
+	useDialogFocus(sheet, true);
 	return (
 		<div class="modal pairmodal guest">
-			<div class="sheet pairsheet" role="dialog" aria-modal="true" aria-label={title}>
+			<div
+				class="sheet pairsheet"
+				ref={sheet}
+				tabIndex={-1}
+				role="dialog"
+				aria-modal="true"
+				aria-label={title}
+			>
 				<header>
 					<h2>
 						<Icon name="phone" /> {title}
@@ -307,7 +367,7 @@ function PhoneSheet({ title, children }: { title: string; children: ComponentChi
 
 /** On the phone: what the connection to the computer is doing, until it is open. */
 export function GuestNotice() {
-	useUi(); // drawn again whenever the connection changes: it is part of the snapshot
+	useUi();
 	if (!remote) return null;
 	const link = remote.link;
 	if (link.kind === "open") return null;
@@ -326,8 +386,8 @@ export function GuestNotice() {
 		case "lost":
 			body = (
 				<>
-					<p>Connection lost. Connecting again…</p>
-					<p class="hint">The computer's Cata tab must stay open.</p>
+					<p>Connection lost. Reconnecting automatically…</p>
+					<p class="hint">Keep the computer's Cata tab open.</p>
 					<div class="actions">{leave}</div>
 				</>
 			);

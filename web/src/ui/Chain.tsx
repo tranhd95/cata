@@ -1,131 +1,132 @@
-// The signal chain along the top: guitar to speaker, with each block showing its state. A click on a
-// block scrolls to its card.
+// The signal chain along the top: a single compact row of bordered nodes joined by connectors
+// (Gate ─ Amp ─ FX1 ─ FX2), with Direct Out branched in parallel on the right.
 
 import { catalyst60, type Slot } from "cata-core";
 import type { ComponentChildren } from "preact";
-import { effectNamed, fmt, modelKey, SECTION, spec } from "./describe.ts";
+import { effectNamed, fmt, modelKey, SECTION } from "./describe.ts";
 import { CATEGORY_CLASS, Icon, type IconName } from "./Icon.tsx";
-import { type Key, useUi, valueAt } from "./store.ts";
+import { type Key, type PhonePage, setPhonePage, useUi, valueAt } from "./store.ts";
 
-function jump(id: string): void {
+function jump(id: PhonePage): void {
+	setPhonePage(id);
 	const card = document.getElementById(`card-${id}`);
 	if (!card) return;
 	card.scrollIntoView({ behavior: "smooth", block: "start" });
 	card.classList.remove("flash");
-	void card.offsetWidth; // restart the animation
+	void card.offsetWidth;
 	card.classList.add("flash");
 }
 
-function Block(props: {
+function Node(props: {
 	kind?: string;
 	icon: IconName;
-	target: string;
+	target: PhonePage;
 	title: string;
 	value: ComponentChildren;
-	sub: string;
+	detail?: string | undefined;
 	off: boolean;
 }) {
 	return (
 		<button
 			type="button"
-			class={`blk ${props.kind ?? ""}${props.off ? " off" : ""}`}
+			class={`cnode ${props.kind ?? ""}${props.off ? " off" : ""}`}
 			onClick={() => jump(props.target)}
-			aria-label={`${props.title}: ${props.value}. ${props.sub}. Show controls.`}
+			aria-label={`${props.title}: ${props.value}${props.detail ? `. ${props.detail}` : ""}. Show controls.`}
 		>
-			<span class="t">
-				<Icon name={props.icon} size={13} />
-				{props.title}
+			<span class="cicon" aria-hidden="true">
+				<Icon name={props.icon} size={15} />
 			</span>
-			<span class="v">{props.value}</span>
-			<span class="s">{props.sub}</span>
+			<span class="cbody">
+				<span class="ck">{props.title}</span>
+				<span class="cv">{props.value}</span>
+			</span>
 		</button>
 	);
 }
 
-const End = ({ icon, title }: { icon: IconName; title: string }) => (
-	<div class="blk end">
-		<span class="t">
-			<Icon name={icon} size={13} />
-			{title}
-		</span>
-	</div>
-);
-
 export function Chain() {
 	const { snap } = useUi();
 	const value = (key: Key) => valueAt(snap, key);
-	const onOff = (key: Key) => (value(key) === undefined ? "?" : value(key) ? "On" : "Off");
+	const onOff = (key: Key) => (value(key) === undefined ? "–" : value(key) ? "On" : "Off");
 
 	const effect = (slot: Slot) => {
-		const category = CATEGORY_CLASS[effectNamed(value(modelKey(slot)))?.category ?? ""];
-		const amount = `${slot}Amount` as const;
+		const model = value(modelKey(slot));
+		const category = CATEGORY_CLASS[effectNamed(model)?.category ?? ""];
+		const isOff = value(`${slot}On`) === false;
 		return (
-			<Block
+			<Node
 				key={slot}
 				kind={`fx ${category ?? ""}`}
 				icon={category ?? "sliders"}
 				target={slot}
 				title={SECTION[slot]}
-				value={value(modelKey(slot)) ?? "?"}
-				sub={`${onOff(`${slot}On`)} · ${spec(snap, amount).label.toLowerCase()} ${fmt(snap, amount)}`}
-				off={value(`${slot}On`) === false}
+				value={model ? String(model) : "–"}
+				detail={`${onOff(`${slot}On`)} · ${value(`${slot}Post`) === false ? "Pre" : "Post"}`}
+				off={isOff}
 			/>
 		);
 	};
+
 	const slots = ["fx1", "fx2"] as const;
 	const amp = catalyst60.amps.find((a) => a.name === value("amp"));
+	const cab = value("cabinet");
+	const mic = value("mic");
 
-	const blocks = [
-		<End key="guitar" icon="guitar" title="Guitar" />,
-		<Block
+	const series = [
+		<Node
 			key="gate"
+			kind="gate"
 			icon="gate"
 			target="gate"
 			title="Gate"
-			value={onOff("gateOn")}
-			sub={`threshold ${fmt(snap, "gateThreshold")}`}
+			value={value("gateOn") === true ? fmt(snap, "gateThreshold") : onOff("gateOn")}
 			off={value("gateOn") === false}
 		/>,
 		...slots.filter((slot) => value(`${slot}Post`) === false).map(effect),
-		<Block
+		<Node
 			key="boost"
-			kind="amp"
+			kind="amp boost"
 			icon="boost"
 			target="amp"
 			title="Boost"
-			value={onOff("boostOn")}
-			sub={`level ${fmt(snap, "boostLevel")}`}
+			value={value("boostOn") === true ? fmt(snap, "boostLevel") : onOff("boostOn")}
 			off={value("boostOn") === false}
 		/>,
-		<Block
+		<Node
 			key="amp"
-			kind="amp"
+			kind="amp main"
 			icon="amp"
 			target="amp"
 			title="Amp"
-			value={amp?.model ?? "?"}
-			sub={amp ? `${amp.name.replace(" 2", "")} · gain ${fmt(snap, "gain")}` : "amp not known"}
+			value={amp?.model ?? "–"}
+			detail={amp ? `${amp.name.replace(" 2", "")} · gain ${fmt(snap, "gain")}` : undefined}
 			off={false}
 		/>,
-		// an effect whose position is not known yet is drawn after the amp
 		...slots.filter((slot) => value(`${slot}Post`) !== false).map(effect),
-		<End key="speaker" icon="speaker" title="Speaker" />,
-		<Block
-			key="out"
-			icon="mic"
-			target="out"
-			title="Direct out"
-			value={`${value("cabinet") ?? "?"} · ${value("mic") ?? "?"}`}
-			sub="XLR, phones, USB only"
-			off={value("global/CabMicEnable") === false}
-		/>,
 	];
 
 	return (
 		<section id="chain" class="chain" aria-label="Signal chain" data-needs-amp>
-			{blocks.flatMap((block, index) =>
-				index ? [<span key={`wire-${block.key}`} class="wire" aria-hidden="true" />, block] : [block],
-			)}
+			<div class="chain-series">
+				{series.flatMap((node, index) =>
+					index ? [<span key={`wire-${node.key}`} class="wire" aria-hidden="true" />, node] : [node],
+				)}
+			</div>
+			<div class="chain-branch">
+				<span class="parallel" aria-hidden="true" title="Parallel direct output">
+					∥
+				</span>
+				<Node
+					key="out"
+					kind="out"
+					icon="mic"
+					target="out"
+					title="Direct out"
+					value={cab && mic ? `${String(cab)} · ${String(mic)}` : "Cab · Mic"}
+					detail="XLR, phones, USB"
+					off={value("global/CabMicEnable") === false}
+				/>
+			</div>
 		</section>
 	);
 }

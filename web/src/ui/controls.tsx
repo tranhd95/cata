@@ -1,6 +1,7 @@
-// The controls other than knobs: switches, option groups, and the buttons that open a list.
+// The controls other than knobs: switches, option groups, tap tempo, and list pickers.
 
 import type { Slot } from "cata-core";
+import { useRef, useState } from "preact/hooks";
 import { fullLabel, SECTION, spec, tip } from "./describe.ts";
 import { Icon } from "./Icon.tsx";
 import { type Key, savedValue, setValue, update, useUi, valueAt } from "./store.ts";
@@ -62,7 +63,7 @@ export function Options({
 				<span class="cap">{label}</span>
 				<b>{options[Number(value)] ?? "?"}</b>
 				<span class="caret" aria-hidden="true">
-					▸
+					<Icon name="chevron" size={14} />
 				</span>
 			</button>
 		);
@@ -118,13 +119,13 @@ export function PickerButton({
 			<span class="cap">{label}</span>
 			<b>{value === undefined ? "?" : String(value)}</b>
 			<span class="caret" aria-hidden="true">
-				▸
+				<Icon name="chevron" size={14} />
 			</span>
 		</button>
 	);
 }
 
-/** Where the effect sits: one button that swaps it to the other side of the amp. */
+/** Where the effect sits: before or after the amp, swapped in one tap. */
 export function Route({ slot }: { slot: Slot }) {
 	const ui = useUi();
 	const { snap } = ui;
@@ -140,16 +141,13 @@ export function Route({ slot }: { slot: Slot }) {
 			aria-label={`${SECTION[slot]} is ${where}. Tap to swap.`}
 			onClick={() => setValue(k, !post)}
 		>
-			<span class="swap" aria-hidden="true">
-				⇄
-			</span>
-			<span class="rl">{post === undefined ? "position ?" : post ? "after amp" : "before amp"}</span>
+			<span class="rl">{post === undefined ? "Position ?" : post ? "Post-amp" : "Pre-amp"}</span>
 		</button>
 	);
 }
 
-/** On/off as a big button: filled in the section's colour while on. */
-export function Power({ k }: { k: Key }) {
+/** Clean flat bypass switch used consistently across desktop headers and the mobile thumb bar. */
+export function Power({ k, name }: { k: Key; name?: string }) {
 	const ui = useUi();
 	const { snap } = ui;
 	const value = valueAt(snap, k);
@@ -159,11 +157,13 @@ export function Power({ k }: { k: Key }) {
 			type="button"
 			role="switch"
 			data-key={k}
+			data-tip={tip(snap, k)}
 			aria-checked={checked(value)}
 			aria-label={fullLabel(snap, k)}
 			onClick={() => setValue(k, !value)}
 		>
-			<Icon name="power" size={20} />
+			<span class="pdot" aria-hidden="true" />
+			{name && <span class="pname">{name}</span>}
 			<span>{value === undefined ? "?" : value ? "On" : "Off"}</span>
 		</button>
 	);
@@ -192,27 +192,44 @@ export function Position({ slot }: { slot: Slot }) {
 	);
 }
 
-/** On/off as a footswitch with a light, like the pedal it stands for. */
-export function Stomp({ k }: { k: Key }) {
-	const ui = useUi();
-	const { snap } = ui;
-	const value = valueAt(snap, k);
+/** Tap in rhythm to set the amp's global tempo in BPM. */
+export function TapTempo({ compact = false }: { compact?: boolean }) {
+	const { snap } = useUi();
+	const taps = useRef<number[]>([]);
+	const [pulse, setPulse] = useState(false);
+	const current = valueAt(snap, "global/Tempo");
+	const s = spec(snap, "global/Tempo");
+
+	const onTap = () => {
+		const now = performance.now();
+		const recent = taps.current.filter((t) => now - t < 2500);
+		recent.push(now);
+		taps.current = recent.slice(-5);
+		setPulse(true);
+		window.setTimeout(() => setPulse(false), 140);
+		if (recent.length < 2) return;
+		const intervals: number[] = [];
+		for (let i = 1; i < recent.length; i++) {
+			const prev = recent[i - 1];
+			const curr = recent[i];
+			if (prev !== undefined && curr !== undefined) intervals.push(curr - prev);
+		}
+		const avg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+		if (avg <= 0) return;
+		const bpm = Math.max(s.min, Math.min(s.max, Math.round(60_000 / avg)));
+		setValue("global/Tempo", bpm);
+	};
+
 	return (
-		<div class="stompwrap">
-			<button
-				class={`stomp${savedValue(ui, k) === undefined ? "" : " changed"}`}
-				type="button"
-				role="switch"
-				data-key={k}
-				data-tip={tip(snap, k)}
-				aria-checked={checked(value)}
-				aria-label={fullLabel(snap, k)}
-				onClick={() => setValue(k, !value)}
-			>
-				<span class="led" aria-hidden="true" />
-				<span class="foot" aria-hidden="true" />
-				<span class="st">{value === undefined ? "?" : value ? "On" : "Off"}</span>
-			</button>
-		</div>
+		<button
+			type="button"
+			class={`btn tapbtn${compact ? " compact" : ""}${pulse ? " pulsed" : ""}`}
+			data-tip="Tap in time with the song to set delay and modulation tempo."
+			aria-label={typeof current === "number" ? `Tap tempo (currently ${current} BPM)` : "Tap tempo"}
+			onClick={onTap}
+		>
+			<Icon name="tap" size={15} />
+			<span>{compact && typeof current === "number" ? `Tap · ${current}` : "Tap tempo"}</span>
+		</button>
 	);
 }

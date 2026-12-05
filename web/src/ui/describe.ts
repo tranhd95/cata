@@ -9,12 +9,13 @@ import {
 	type ScaleName,
 	type Setting,
 	type Slot,
+	type Sound,
 	scaleNamed,
 	settingsOf,
 	shownValues,
 } from "cata-core";
 import type { Section, Snapshot } from "../device.ts";
-import { isDeep, type Key, split, type Value, valueAt } from "./store.ts";
+import { type Change, isDeep, type Key, split, stateOf, type Value, valueAt } from "./store.ts";
 import { TIPS } from "./tips.ts";
 
 export interface Spec {
@@ -298,4 +299,33 @@ export function tip(snap: Snapshot, key: Key): string | undefined {
 	const [section, name] = split(key);
 	const model = section === "fx1" || section === "fx2" ? snap.state.tone[modelKey(section)] : undefined;
 	return TIPS.by[`${model}/${name}`] ?? TIPS.deep[name];
+}
+
+/**
+ * What a draft changes against its saved version, for any preset, not only the loaded one. The settings
+ * of an effect whose model changed are left out: the new model is the change.
+ */
+export function soundChanges(snap: Snapshot, saved: Sound, draft: Sound): Change[] {
+	const before = stateOf(saved);
+	const after = stateOf(draft);
+	if (!before || !after) return [];
+	const was: Snapshot = { ...snap, state: before };
+	const now: Snapshot = { ...snap, state: after };
+	const changes: Change[] = [];
+	if (saved.name !== draft.name) changes.push({ label: "Name", was: saved.name, now: draft.name });
+	const keys = new Set<Key>([...(Object.keys(before.tone) as Key[]), ...(Object.keys(after.tone) as Key[])]);
+	for (const section of ["amp", "fx1", "fx2", "global"] as const) {
+		if (section !== "amp" && section !== "global") {
+			const model = section === "fx1" ? "fx1Model" : "fx2Model";
+			if (before.tone[model] !== after.tone[model]) continue;
+		}
+		for (const name of Object.keys(after[section])) keys.add(`${section}/${name}`);
+	}
+	for (const key of keys) {
+		const a = valueAt(was, key);
+		const b = valueAt(now, key);
+		if (a === undefined || b === undefined || a === b) continue;
+		changes.push({ label: fullLabel(now, key), was: fmt(was, key, a), now: fmt(now, key, b) });
+	}
+	return changes;
 }

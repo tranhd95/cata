@@ -1,9 +1,10 @@
 // The dialogs that open over the page: a list to pick from, saving to a slot, and a question before
-// something that cannot be taken back. One is open at a time.
+// something that cannot be taken back. One is open at a time, with focus trapped inside.
 
 import { PRESET_SLOTS } from "cata-core";
 import { useEffect, useRef } from "preact/hooks";
 import { withoutSlot } from "./files.ts";
+import { useDialogFocus } from "./focus.ts";
 import { PresetMenu } from "./PresetMenu.tsx";
 import {
 	type AskState,
@@ -21,13 +22,14 @@ import {
 
 function PickerSheet({ picker, close }: { picker: PickerState; close: () => void }) {
 	const { snap } = useUi();
-	// A main control (cabinet, mic) holds the option's name; an advanced setting holds its position.
+	const sheet = useRef<HTMLDivElement>(null);
+	useDialogFocus(sheet, true);
 	const byPosition = isDeep(picker.key);
 	const value = valueAt(snap, picker.key);
 	const list = useRef<HTMLDivElement>(null);
 	useEffect(() => list.current?.querySelector(".cur")?.scrollIntoView({ block: "center" }), []);
 	return (
-		<div class="sheet" role="dialog" aria-modal="true" aria-label={picker.label}>
+		<div class="sheet" ref={sheet} tabIndex={-1} role="dialog" aria-modal="true" aria-label={picker.label}>
 			<header>
 				<h2>{picker.label}</h2>
 				<button class="btn" type="button" onClick={close}>
@@ -56,7 +58,9 @@ function PickerSheet({ picker, close }: { picker: PickerState; close: () => void
 /** Save the amp's current sound into a slot: pick the slot, name it, confirm the overwrite. */
 function SaveSheet({ dialog, close }: { dialog: SaveState; close: () => void }) {
 	const { snap } = useUi();
+	const sheet = useRef<HTMLDivElement>(null);
 	const name = useRef<HTMLInputElement>(null);
+	useDialogFocus(sheet, true);
 	useEffect(() => {
 		name.current?.focus();
 		name.current?.select();
@@ -66,7 +70,14 @@ function SaveSheet({ dialog, close }: { dialog: SaveState; close: () => void }) 
 	const { slot } = dialog;
 	const risk = untested(snap);
 	return (
-		<div class="sheet" role="dialog" aria-modal="true" aria-label="Save current sound">
+		<div
+			class="sheet"
+			ref={sheet}
+			tabIndex={-1}
+			role="dialog"
+			aria-modal="true"
+			aria-label="Save current sound"
+		>
 			<header>
 				<h2>Save current sound</h2>
 				<button class="btn" type="button" onClick={close}>
@@ -102,11 +113,13 @@ function SaveSheet({ dialog, close }: { dialog: SaveState; close: () => void }) 
 					))}
 				</div>
 				{risk && <p class="warn">{risk} Saving may not store what you see here.</p>}
-				{slot && (
+				{slot ? (
 					<p class="warn">
 						This replaces what is in {slot}
 						{held(slot) ? ` (“${held(slot)}”)` : ""}. It cannot be undone.
 					</p>
+				) : (
+					<p class="hint save-hint">Pick a slot above to overwrite it with this sound.</p>
 				)}
 				<div class="actions">
 					<button class="apply" type="button" disabled={!slot || dialog.busy} onClick={save}>
@@ -119,8 +132,10 @@ function SaveSheet({ dialog, close }: { dialog: SaveState; close: () => void }) 
 }
 
 function AskSheet({ question, close }: { question: AskState; close: () => void }) {
+	const sheet = useRef<HTMLDivElement>(null);
+	useDialogFocus(sheet, true);
 	return (
-		<div class="sheet" role="dialog" aria-modal="true" aria-label={question.title}>
+		<div class="sheet" ref={sheet} tabIndex={-1} role="dialog" aria-modal="true" aria-label={question.title}>
 			<header>
 				<h2>{question.title}</h2>
 				<button class="btn" type="button" disabled={question.busy} onClick={close}>
@@ -128,13 +143,18 @@ function AskSheet({ question, close }: { question: AskState; close: () => void }
 				</button>
 			</header>
 			<div class="savebody">
-				{question.lines.map((line) =>
+				{question.lines.map((line, index) =>
 					typeof line === "string" ? (
 						<p key={line} class={line.startsWith("!") ? "warn" : "hint"}>
 							{line.replace(/^!/, "")}
 						</p>
 					) : "changes" in line ? (
-						<ul key="changes" class="diff" aria-label="Changes">
+						<ul
+							key={`changes-${index}`}
+							class="diff"
+							aria-label={line.title ? `Changes to ${line.title}` : "Changes"}
+						>
+							{line.title && <li class="dtitle">{line.title}</li>}
 							{line.changes.map((change) => (
 								<li key={change.label}>
 									<span class="dlabel">{change.label}</span>
