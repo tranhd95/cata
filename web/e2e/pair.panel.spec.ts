@@ -50,27 +50,48 @@ async function pairAgain(computer: Page): Promise<{ link: string; code: string }
 	return { link: (await qr.getAttribute("data-link")) ?? "", code };
 }
 
-// Pairing needs WebRTC that finds this computer's address, on the page itself. On Windows, Playwright's
-// WebKit has no WebRTC, and its Firefox finds no address on a localhost page (it does on a blank one).
-// CI runs on Linux, where both work. Where it cannot work, the tests are skipped, not failed.
-test.beforeEach(async ({ page }) => {
+// Pairing needs two WebRTC peers on this computer that can reach each other. Where the browser build
+// cannot (on Windows, Playwright's WebKit has no WebRTC and its Firefox finds no address on a localhost
+// page; on Linux, WebKit hides its address behind a .local name that nothing there resolves), the tests
+// are skipped, not failed. Real phones and computers on one Wi-Fi resolve those names.
+test.beforeEach(async ({ page }, testInfo) => {
 	await page.goto("/");
-	const usable = await page.evaluate(async () => {
+	// A test that never connects the two needs only WebRTC itself.
+	const connects = !testInfo.title.startsWith("cancelling");
+	const usable = await page.evaluate(async (connects) => {
 		if (typeof RTCPeerConnection === "undefined") return false;
-		const pc = new RTCPeerConnection({ iceServers: [] });
-		pc.createDataChannel("probe");
-		const found = new Promise<boolean>((resolve) => {
-			setTimeout(() => resolve(false), 3000);
-			pc.onicecandidate = (event) => {
-				if (event.candidate?.candidate) resolve(true);
-			};
-		});
-		await pc.setLocalDescription();
-		const result = await found;
-		pc.close();
-		return result;
-	});
-	test.skip(!usable, "WebRTC in this browser build finds no network address here.");
+		if (!connects) return true;
+		const a = new RTCPeerConnection({ iceServers: [] });
+		const b = new RTCPeerConnection({ iceServers: [] });
+		const gathered = (pc: RTCPeerConnection) =>
+			new Promise<void>((resolve) => {
+				if (pc.iceGatheringState === "complete") resolve();
+				setTimeout(resolve, 3000);
+				pc.addEventListener("icegatheringstatechange", () => {
+					if (pc.iceGatheringState === "complete") resolve();
+				});
+			});
+		try {
+			const channel = a.createDataChannel("probe");
+			const open = new Promise<boolean>((resolve) => {
+				setTimeout(() => resolve(false), 5000);
+				channel.onopen = () => resolve(true);
+			});
+			await a.setLocalDescription();
+			await gathered(a);
+			await b.setRemoteDescription(a.localDescription as RTCSessionDescription);
+			await b.setLocalDescription();
+			await gathered(b);
+			await a.setRemoteDescription(b.localDescription as RTCSessionDescription);
+			return await open;
+		} catch {
+			return false;
+		} finally {
+			a.close();
+			b.close();
+		}
+	}, connects);
+	test.skip(!usable, "Two WebRTC peers on this computer cannot reach each other in this browser build.");
 });
 
 const pairedPhone = (handset: Page) =>
