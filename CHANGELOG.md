@@ -6,6 +6,11 @@ This file records the important changes to Cata. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- In the demo, the button in the header leaves the demo. The start screen then tells you that you left
+  the demo, and the Back button of the browser does not go into the demo again.
+
 ## [0.1.0] - 2026-12-05
 
 The first public version.

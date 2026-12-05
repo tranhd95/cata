@@ -4,7 +4,7 @@
 import { type AmpInfo, TESTED } from "cata-core";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { demo, openDemo, simulated } from "../demo.ts";
+import { demo, leftDemo, openDemo, simulated } from "../demo.ts";
 import { remote } from "../device.ts";
 import { useDialogFocus } from "./focus.ts";
 import { Icon } from "./Icon.tsx";
@@ -242,16 +242,26 @@ export function Start() {
 					{phoneFirst ? <ConnectHalf /> : <PairHalf />}
 				</div>
 				{!demo && (
-					<div class="startfoot">
-						<p>
-							<b>No amp at hand?</b>
-							<span class="long">
-								{" "}
-								Turn the knobs of a simulated Catalyst 60. Nothing goes to a real amp.
-							</span>
-						</p>
+					<div class={`startfoot${leftDemo ? " left-demo" : ""}`}>
+						{leftDemo ? (
+							<p role="status">
+								<b>You left the demo.</b>
+								<span class="long">
+									{" "}
+									This page works with a real amp. Your demo changes stay in the demo.
+								</span>
+							</p>
+						) : (
+							<p>
+								<b>No amp at hand?</b>
+								<span class="long">
+									{" "}
+									Turn the knobs of a simulated Catalyst 60. Nothing goes to a real amp.
+								</span>
+							</p>
+						)}
 						<button class="btn" type="button" onClick={() => openDemo(true)}>
-							Try a demo amp
+							{leftDemo ? "Back to the demo" : "Try a demo amp"}
 						</button>
 					</div>
 				)}

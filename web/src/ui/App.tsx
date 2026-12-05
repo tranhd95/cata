@@ -138,9 +138,23 @@ function ConnectionButton() {
 	const { state: pairState } = usePairHost();
 	const { state, message } = midi;
 	if (state === "connected") {
+		// In the demo there is nothing to disconnect from: the button leaves the demo. Its drafts stay in
+		// the demo, so only a paired phone needs a question.
+		const leaving = demo && !remote;
 		const onDisconnect = () => {
-			const unsaved = editedCount();
 			const hasPhone = !remote && pairState.kind === "paired";
+			if (leaving) {
+				if (!hasPhone) return openDemo(false);
+				ask({
+					title: "Leave the demo?",
+					lines: [`The paired phone (${pairState.name}) will lose access to the demo amp.`],
+					action: "Leave the demo",
+					working: "Leaving",
+					run: async () => openDemo(false),
+				});
+				return;
+			}
+			const unsaved = editedCount();
 			if (unsaved > 0 || hasPhone) {
 				const reasons: string[] = [];
 				if (unsaved > 0) {
@@ -170,17 +184,21 @@ function ConnectionButton() {
 				id="disconnect"
 				class="btn conn on"
 				type="button"
-				aria-label={remote ? "Unpair" : `Disconnect from ${midi.port ?? "the amp"}`}
+				aria-label={
+					remote ? "Unpair" : leaving ? "Leave the demo" : `Disconnect from ${midi.port ?? "the amp"}`
+				}
 				data-tip={
 					remote
 						? "End the pairing. This phone then works on its own again."
-						: "Disconnect from the amp. Do this before you open Catalyst Edit."
+						: leaving
+							? "Leave the demo and go to the start screen. Your demo changes stay in the demo."
+							: "Disconnect from the amp. Do this before you open Catalyst Edit."
 				}
 				onClick={onDisconnect}
 			>
 				<span class="sdot" aria-hidden="true" />
 				<span class="cname">{midi.port ?? "Connected"}</span>
-				<span class="cact">{remote ? "Unpair" : "Disconnect"}</span>
+				<span class="cact">{remote ? "Unpair" : leaving ? "Leave demo" : "Disconnect"}</span>
 				<span class="cicon" aria-hidden="true">
 					<Icon name="power" size={16} />
 				</span>
