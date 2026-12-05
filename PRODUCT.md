@@ -48,9 +48,8 @@ Unlike Line 6 Catalyst Edit (a desktop-only installable app with no phone remote
 
 ## Evidence on Hand
 
-- Existing live application: `D:\Kytara\cata\web\` (Preact + Vite + TypeScript, `pnpm dev`, `pnpm check`, `pnpm test:e2e`).
-- Musician-authored parameter & gear guides: `D:\Kytara\cata\web\src\ui\tips.ts` and `D:\Kytara\cata\web\src\ui\describe.ts`.
-- Baseline design critique snapshot: `D:\Kytara\cata\web\.impeccable\critique\2026-12-01T21-02-16Z__src-ui-app-tsx.md` (22/40).
+- Existing live application: `web/` (Preact + Vite + TypeScript, `pnpm dev`, `pnpm check`, `pnpm test:e2e`).
+- Musician-authored parameter & gear guides: `web/src/ui/tips.ts` and `web/src/ui/describe.ts`.
 
 ## Product Principles
 

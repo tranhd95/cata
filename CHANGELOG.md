@@ -1,0 +1,22 @@
+# Changelog
+
+This file records the important changes to Cata. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The version numbers follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- An editor in the browser for the Line 6 Catalyst 60 (firmware 2.02), over Web MIDI.
+- All the controls of the amp, with the advanced effect settings, in the units of Catalyst Edit.
+- Changes on the amp show on the page: knobs that you turn and presets that you select.
+- Drafts for each preset, and a list of the changes before Cata saves.
+- A preset manager: rename, copy, move, swap, save all and discard all.
+- A library of presets in the browser.
+- Catalyst Edit files: one preset (`.catl6p`) and a set of twelve (`.catl6a`).
+- A phone remote: pair a phone with a QR code or a six-digit code, over WebRTC on the local network.
+- An installable app (PWA).
+- A simulated amp for development (`?sim`).
+- `cata-core`: a protocol library without platform code, for other programs.
+- Tests in Chromium, Firefox and WebKit, and tests on a real amp.

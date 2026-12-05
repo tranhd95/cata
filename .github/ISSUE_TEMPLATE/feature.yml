@@ -1,0 +1,23 @@
+name: Feature request
+description: Propose a new function or a change to Cata.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Tell what you want to do, and why you cannot do it now.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solution
+      description: Tell how Cata can help you.
+    validations:
+      required: true
+  - type: textarea
+    id: other
+    attributes:
+      label: Other solutions
+      description: Tell which other solutions you examined, if there are some.

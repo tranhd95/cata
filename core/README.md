@@ -1,15 +1,32 @@
 # cata-core
 
-Unofficial protocol library for the Line 6 Catalyst 60 guitar amp: what the amp understands, and the
-facts about it. No MIDI port, no UI, no Node or browser APIs; the program using it supplies the
-connection.
+`cata-core` is an unofficial protocol library for the Line 6 Catalyst 60 guitar amp. It contains the
+messages that the amp understands, and the data about the amp: models, controls, ranges and units.
 
-Not affiliated with, endorsed by or supported by Line 6 or Yamaha Guitar Group. Tested only on a
-Catalyst 60 with firmware 2.02; another firmware may behave differently.
+The library has no MIDI port, no user interface and no browser or Node code. The program that uses it
+supplies the connection to the amp. Thus you can use it with Web MIDI, a MIDI library for Node,
+Bluetooth MIDI or a test double.
 
-## Using it
+> [!IMPORTANT]
+> Not affiliated with, endorsed by or supported by Line 6 or Yamaha Guitar Group. Tested only on a
+> Catalyst 60 with firmware 2.02. A different firmware can operate differently.
 
-The program supplies a `Transport`: a way to send one complete MIDI message, and to hear the amp's.
+## Install
+
+The package is not on npm at this time. Use it from this repository as a workspace package:
+
+```json
+{ "dependencies": { "cata-core": "workspace:*" } }
+```
+
+Build it before you use it: `pnpm --filter cata-core build`. The build goes to `core/dist/`.
+
+The library needs Node 22 or a current browser. It has no runtime dependencies.
+
+## Use
+
+Supply a `Transport`. A transport sends one complete MIDI message, and gives each complete message from
+the amp to a listener. This example uses Web MIDI:
 
 ```ts
 import { Amp, type Transport } from "cata-core";
@@ -29,59 +46,58 @@ await amp.connect(); // identity, model and firmware check, full read; then it f
 amp.info; // { model: true, firmware: "2.02", tested: true }
 
 await amp.setTone({ amp: "Chime", gain: 40, fx2Model: "Hall" }); // main controls, 0-100 %
-await amp.setEffect("fx2", "Decay", 70); // advanced settings, in the units Catalyst Edit shows
+await amp.setEffect("fx2", "Decay", 70); // advanced settings, in the units of Catalyst Edit
 await amp.recall(4); // 0 = Manual, 1-12 = 1A ... 6B
-const set = await amp.exportSet("My presets"); // all twelve, as a Catalyst Edit .catl6a
+const set = await amp.exportSet("My presets"); // all twelve presets, as a .catl6a file
 ```
 
-`Amp` is the usual entry point. Under it, `Session` is one conversation with the amp (one command at a
-time, each with its reply). Everything else is pure functions.
+`Amp` is the usual entry point. It keeps the state of the amp current, and it calls `onChange` when
+the state changes. Under it, `Session` is one conversation with the amp: it sends one command at a
+time and waits for the reply. All the other exports are pure functions.
 
-## What is in it
+For how the parts operate together, read [docs/architecture.md](../docs/architecture.md).
 
-| File                     | What it does                                                                   |
+> [!CAUTION]
+> `Amp.save` and `Amp.writeSlot` write to the memory of the amp. The preset that was in the slot is
+> lost. Make a copy with `Amp.exportSet` first.
+
+## Files
+
+| File                     | Contents                                                                       |
 | ------------------------ | ------------------------------------------------------------------------------ |
-| `src/data/catalyst60.ts` | The facts: models, control change numbers, editor ids, scales of steps         |
+| `src/data/catalyst60.ts` | The data: models, control change numbers, editor ids, scales of steps          |
 | `src/amp.ts`             | The amp as an object: connect, follow, set, recall, save, preset and set files |
 | `src/session.ts`         | One conversation with the amp over a `Transport`                               |
 | `src/codec.ts`           | Editor protocol frames and their 7-bit packing                                 |
 | `src/commands.ts`        | Editor protocol commands as data, and readers for the replies                  |
-| `src/cc.ts`              | Main controls as MIDI control changes, in the order the amp needs              |
+| `src/cc.ts`              | Main controls as MIDI control changes, in the sequence that the amp needs      |
 | `src/settings.ts`        | Advanced settings: names, units, ranges, stored value to shown value and back  |
-| `src/state.ts`           | The amp's state from the values it reports                                     |
+| `src/state.ts`           | The state of the amp from the values that it reports                           |
 | `src/preset.ts`          | Catalyst Edit preset files (`.catl6p`)                                         |
-| `src/set.ts`             | Catalyst Edit sets of twelve (`.catl6a`), with the platform's own zlib         |
+| `src/set.ts`             | Catalyst Edit sets of twelve (`.catl6a`), with the zlib of the platform        |
 | `src/bank.ts`            | Presets with drafts: saved and changed versions, rename, move, swap, copy      |
+| `src/platform.d.ts`      | The only platform functions that the library uses                              |
 
-## Working on it
+## Work on it
 
-From the repository's top folder, `pnpm install` once. Then, in this folder:
+Run `pnpm install` one time in the top folder of the repository. Then, in this folder:
 
 ```sh
-pnpm check       # lint, typecheck, tests
-pnpm format      # fix formatting and lint findings
-pnpm build       # emit dist/, which the web editor uses
-pnpm test:watch  # run the tests again on every change
+pnpm check       # lint, types and tests
+pnpm format      # correct the format and the lint findings
+pnpm build       # make dist/, which the editor page uses
+pnpm test:watch  # run the tests again after each change
 ```
 
-TypeScript (strict), Biome, Vitest. No runtime dependencies; keep it that way.
+The tools are TypeScript (strict), Biome and Vitest. For the tests, read
+[docs/testing.md](../docs/testing.md#core-tests).
 
-## Tests
+## Known limits
 
-- **Expected values:** `test/golden.json` holds the expected bytes and values: frames, control
-  changes, state, settings, and preset and set files byte for byte.
-- **Units:** the advanced settings are checked value by value against how they are shown to a player
-  (dB, ms, Hz, semitones, note lengths).
-- **A simulated amp** (`test/amp.test.ts`) runs the `Amp` class end to end: connecting after idle,
-  following, saving, preset and set files, and a keep-alive running during a full read.
-
-## Known issues
-
-- **The amp serves one editor at a time.** While a program holds a session (after `Amp.connect()`),
-  Catalyst Edit cannot start, and a session opened here cuts Catalyst Edit off. Two programs talking to
-  the amp at once (another tab, another tool) scramble what is read. Disconnect one before starting the
-  other.
-- **A preset can only be read by loading it.** `Amp.exportSet` makes each preset the current sound in
-  turn and reads it, about 1.4 s each, and you hear it.
-- **Some readouts differ from Catalyst Edit:** delay time is in ms where it shows seconds, and a few
-  settings stay in percent.
+- **The amp serves one editor at a time.** After `Amp.connect()`, Catalyst Edit cannot connect. If you
+  connect while Catalyst Edit is connected, Catalyst Edit loses its connection. Two programs at the
+  same time give wrong values. Disconnect one program before you connect the other.
+- **The amp must load a preset to read it.** `Amp.exportSet` makes each preset the current sound and
+  reads it. This takes approximately 1.4 seconds for each preset, and you hear each preset.
+- **Some units are different from Catalyst Edit.** The delay time is in milliseconds, where Catalyst
+  Edit shows seconds. Some settings stay in percent.

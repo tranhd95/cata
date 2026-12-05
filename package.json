@@ -3,6 +3,13 @@
 	"version": "0.0.0",
 	"private": true,
 	"description": "Unofficial editor and protocol library for the Line 6 Catalyst 60 guitar amp. Not affiliated with Line 6 or Yamaha Guitar Group.",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/tranhd95/cata.git"
+	},
+	"homepage": "https://github.com/tranhd95/cata#readme",
+	"bugs": "https://github.com/tranhd95/cata/issues",
 	"type": "module",
 	"packageManager": "pnpm@10.34.9",
 	"engines": {

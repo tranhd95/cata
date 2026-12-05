@@ -1,0 +1,158 @@
+# Architecture
+
+This document tells how the parts of Cata operate together. It is for developers who change Cata, or
+who use `cata-core` in a different program.
+
+- [Overview](#overview)
+- [Packages](#packages)
+- [The transport](#the-transport)
+- [How Cata communicates with the amp](#how-cata-communicates-with-the-amp)
+- [State, presets and drafts](#state-presets-and-drafts)
+- [Phone pairing](#phone-pairing)
+- [Design files](#design-files)
+
+## Overview
+
+```mermaid
+flowchart LR
+    amp["Catalyst 60"] <-->|USB MIDI| transport["Web MIDI transport<br/>web/src/webmidi.ts"]
+    transport <--> core["cata-core<br/>Session, Amp"]
+    core <--> page["Editor page<br/>web/src/ui"]
+    page <-->|WebRTC data channel| phone["Paired phone<br/>web/src/pair"]
+    page -.-|one offer, one answer| server["Pairing server<br/>web/server/signal.ts"]
+    phone -.-|one offer, one answer| server
+```
+
+The computer has the USB connection to the amp. `cata-core` makes and reads the messages of the amp.
+The editor page shows the state of the amp and sends the changes of the user. A paired phone sends its
+requests to the page on the computer, and the computer sends them to the amp.
+
+## Packages
+
+The repository is one pnpm workspace with two packages.
+
+| Package     | Contents                                                                  | Runtime dependencies |
+| ----------- | ------------------------------------------------------------------------- | -------------------- |
+| `cata-core` | The protocol of the amp, the data about the amp, preset and set files     | None                 |
+| `cata-web`  | The editor page, the Web MIDI transport, pairing, and a small Node server | Preact               |
+
+`cata-web` uses `cata-core` from the repository (`workspace:*`). Thus a change to the core is tested
+with the page in the same run. Build the core before you start the page: `pnpm dev` and `pnpm check`
+in the top folder do this for you.
+
+`cata-core` uses no browser, Node or MIDI port functions. It uses only the timers, the text encoder and
+decoder, and the compression streams that [`core/src/platform.d.ts`](../core/src/platform.d.ts)
+declares. Browsers and Node 22 have all of them.
+
+## The transport
+
+The program that uses `cata-core` supplies a `Transport` (in
+[`core/src/session.ts`](../core/src/session.ts)):
+
+```ts
+interface Transport {
+	send(message: Uint8Array): void | Promise<void>;
+	onMessage(listener: (message: Uint8Array) => void): () => void; // returns a function that stops listening
+}
+```
+
+A transport must obey two rules:
+
+1. `send` sends one complete MIDI message.
+2. `onMessage` gives each complete message from the amp to the listener. A system exclusive message
+   must arrive complete, not in parts.
+
+Thus any MIDI connection can be a transport: Web MIDI, a MIDI library for Node, Bluetooth MIDI or a
+test double. The page uses Web MIDI ([`web/src/webmidi.ts`](../web/src/webmidi.ts)). The tests use a
+simulated amp.
+
+## How Cata communicates with the amp
+
+Cata uses two kinds of messages.
+
+| Kind                     | Used for                                                            | Files                                   |
+| ------------------------ | ------------------------------------------------------------------- | --------------------------------------- |
+| Standard MIDI messages   | The main controls (control changes), preset recall (program change) | `cc.ts`                                 |
+| Editor protocol messages | Read and write all values, names, the current preset, and save      | `codec.ts`, `commands.ts`, `session.ts` |
+
+Line 6 documents the standard MIDI messages for the Catalyst. The editor protocol uses system
+exclusive messages.
+
+These rules apply to the editor protocol:
+
+- **One editor at a time.** The amp serves one editor session. A new session stops the old one.
+- **One command at a time.** `Session` sends a command and waits for the reply before it sends the next
+  command.
+- **Keep-alive.** The amp reports changes for approximately 5 seconds after a command. Thus `Amp` sends
+  a command each 3 seconds (`keepAliveMs`). Then the reports of the amp continue.
+- **Reports.** When you turn a knob or select a preset on the amp, the amp sends a report. `Amp` reads
+  it and updates its state.
+- **Sequence.** A new effect model sets its settings to their default values. Thus Cata sends a model
+  change before the other values (`toneToControlChanges` in `cc.ts`).
+- **A preset must be loaded to be read.** The amp reads only the current sound. To read a preset, Cata
+  must load it first.
+- **Manual.** In Manual, a value from Cata replaces the value of a knob until the knob moves on the amp.
+  A read gives the sound, not the position of the knob.
+
+The expected bytes of all messages are in [`core/test/golden.json`](../core/test/golden.json). For the
+exact form of each message, read `codec.ts` and `commands.ts`.
+
+## State, presets and drafts
+
+| Part       | File                    | Contents                                                                 |
+| ---------- | ----------------------- | ------------------------------------------------------------------------ |
+| `AmpState` | `core/src/state.ts`     | All values of the current sound, made from the reports of the amp        |
+| `Amp`      | `core/src/amp.ts`       | Connect, follow the reports, set, recall, save, files. Calls `onChange`. |
+| Bank       | `core/src/bank.ts`      | Pure functions for presets with a saved version and a draft              |
+| Store      | `web/src/ui/store.ts`   | The state of the page, and the actions that change it                    |
+| Manager    | `web/src/ui/manager.ts` | When to read from the amp, when to write, drafts and the library         |
+| Storage    | `web/src/ui/storage.ts` | The drafts and the library in IndexedDB                                  |
+
+Each preset is an `Entry` with a `saved` sound and an optional `draft` sound. A preset is edited when
+the draft is different from the saved sound (`isEdited`). Save and discard make a new entry
+(`afterSave`, `afterDiscard`). Move, swap and copy are also pure functions. The page keeps the entries
+in IndexedDB, so the drafts stay after the page closes.
+
+A different editor can change a preset while Cata is not connected. Cata then finds a sound on the amp
+that is not the saved sound and not the draft. In this case, Cata takes the sound of the amp as the
+saved version. Thus Cata does not show a false draft.
+
+## Phone pairing
+
+The computer is the host. It keeps the `Amp` and the Web MIDI connection. The phone uses a remote amp
+that has the same interface, and sends each request to the computer over a WebRTC data channel.
+
+| File                                                  | Contents                                                      |
+| ----------------------------------------------------- | ------------------------------------------------------------- |
+| [`web/src/pair/link.ts`](../web/src/pair/link.ts)     | The WebRTC connection and the data channel                    |
+| [`web/src/pair/host.ts`](../web/src/pair/host.ts)     | The side of the computer: the code, the requests of the phone |
+| [`web/src/pair/remote.ts`](../web/src/pair/remote.ts) | The side of the phone: the remote amp                         |
+| [`web/server/signal.ts`](../web/server/signal.ts)     | The pairing server: one offer and one answer                  |
+
+This is the sequence:
+
+1. The computer asks the server for a room. The server gives a long random id and a six-digit code.
+   The room stays open for ten minutes.
+2. The computer shows the id in a QR code, and the six-digit code as text.
+3. The phone sends its WebRTC offer to the room, with the id or the code. Only the first phone can
+   enter.
+4. The computer sends its answer. The two browsers then connect directly.
+5. After that, all messages go over the data channel. The server does not see them.
+
+The connection uses no STUN or TURN server (`iceServers: []`). Thus it operates only on the local
+network.
+
+Security:
+
+- Nobody can guess the long id. A person can guess the six-digit code. Thus, after ten wrong codes
+  from one address, the server refuses that address for ten minutes.
+- When the connection stops, the computer opens a room with an id that only the computer and the phone
+  know. The phone uses it to connect again. A new code is not necessary.
+- A reload of the computer tab keeps the pairing. A close of the tab stops it.
+
+## Design files
+
+`DESIGN.md` and `PRODUCT.md` in the top folder are inputs for Impeccable, the design tool that made the
+page. `DESIGN.md` contains the design tokens and the rules for the visual design. `PRODUCT.md` contains
+the users and the aims of the product. The `.impeccable/` folders contain the data of the tool. Keep
+these files in the top folder, because the tool reads them there.
