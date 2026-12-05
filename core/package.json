@@ -1,6 +1,6 @@
 {
 	"name": "cata-core",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"private": true,
 	"description": "Unofficial protocol library for the Line 6 Catalyst guitar amp: MIDI control changes and the editor protocol. Not affiliated with Line 6 or Yamaha Guitar Group.",
 	"license": "MIT",

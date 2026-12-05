@@ -6,6 +6,8 @@ This file records the important changes to Cata. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-05
+
 ### Changed
 
 - In the demo, the button in the header leaves the demo. The start screen then tells you that you left
@@ -30,5 +32,6 @@ The first public version.
 - `cata-core`: a protocol library without platform code, for other programs.
 - Tests in Chromium, Firefox and WebKit, and tests on a real amp.
 
-[Unreleased]: https://github.com/tranhd95/cata/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/tranhd95/cata/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/tranhd95/cata/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/tranhd95/cata/releases/tag/v0.1.0
