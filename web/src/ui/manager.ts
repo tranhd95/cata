@@ -676,15 +676,8 @@ const FOR_REMOTE: Record<string, Asked> = {
 	importAll: (a, progress) => importAllSlots(String(a[0]), progress),
 	libraryList: async () => savedLibrary(),
 	libraryAdd: async (a) => {
-		const sounds = (Array.isArray(a[0]) ? a[0] : []).map(checked);
-		const added = sounds.filter((sound) => addToLibrary(sound) !== null).length;
-		remember();
-		if (added)
-			toast(
-				added === 1
-					? "The remote added a preset to the library."
-					: `The remote added ${added} presets to the library.`,
-			);
+		const added = addFromPeer(a[0]);
+		if (added) toast(`The remote added ${added === 1 ? "a preset" : `${added} presets`} to the library.`);
 		return added;
 	},
 };
@@ -749,27 +742,28 @@ function notIn(from: readonly Sound[], to: readonly Sound[]): Sound[] {
 	return out;
 }
 
-/** On a remote: what a sync would do. `toHere` come to this library, `toMain` go to the main device. */
-export async function compareLibraries(): Promise<{ toHere: Sound[]; toMain: Sound[] }> {
-	if (!remote) throw new Error("Not a remote.");
-	const { value } = await remote.presets<unknown[]>("libraryList", []);
-	const theirs = (Array.isArray(value) ? value : []).map(checked);
+/** The saved presets of this library, for the other device. */
+export const libraryForPeer = (): Sound[] => savedLibrary();
+
+/**
+ * What a sync would do, from the other device's list: `toHere` come to this library, `toThere` go to the
+ * other device. Throws if the list has something that is not a preset.
+ */
+export function libraryDiff(theirs: unknown): { toHere: Sound[]; toThere: Sound[] } {
+	const list = (Array.isArray(theirs) ? theirs : []).map(checked);
 	const mine = savedLibrary();
-	return { toHere: notIn(theirs, mine), toMain: notIn(mine, theirs) };
+	return { toHere: notIn(list, mine), toThere: notIn(mine, list) };
 }
 
 /**
- * On a remote: make the two libraries the same. A preset whose name is taken by a different preset gets
- * a number, as in "Night Drive (2)". Returns how many presets each side got.
+ * Add the presets that the other device sent. A preset whose name is taken by a different preset gets a
+ * number, as in "Night Drive (2)". Returns how many were added.
  */
-export async function syncLibraries(): Promise<{ here: number; there: number }> {
-	if (!remote) throw new Error("Not a remote.");
-	const { toHere, toMain } = await compareLibraries();
-	let there = 0;
-	if (toMain.length) there = Number((await remote.presets<number>("libraryAdd", [toMain])).value) || 0;
-	const here = toHere.filter((sound) => addToLibrary(sound) !== null).length;
+export function addFromPeer(sounds: unknown): number {
+	const list = (Array.isArray(sounds) ? sounds : []).map(checked);
+	const added = list.filter((sound) => addToLibrary(sound) !== null).length;
 	remember();
-	return { here, there };
+	return added;
 }
 
 /** On a remote: take over the twelve presets as the main device has them. */

@@ -4,6 +4,7 @@
 import { type Entry, isEdited, PRESET_SLOTS, shownSound } from "cata-core";
 import { useRef } from "preact/hooks";
 import { remote } from "../device.ts";
+import { usePairHost } from "../pair/host.ts";
 import { soundChanges } from "./describe.ts";
 import { exportAll, exportLibrary, exportSound, importAll, importToLibrary, withoutSlot } from "./files.ts";
 import { Icon } from "./Icon.tsx";
@@ -200,6 +201,7 @@ function askDiscardAll(): void {
 
 export function Sidebar() {
 	const { snap, bank, library, current, working, swapMark, picked, theme } = useUi();
+	const { state: hostState } = usePairHost();
 	const count = editedCount();
 	const isManual = snap.midi.state === "connected" && snap.presetIndex === 0 && current === null;
 	const isDark =
@@ -327,16 +329,16 @@ export function Sidebar() {
 					Export library
 				</button>
 			</div>
-			{remote && (
+			{(remote || hostState.kind === "paired") && (
 				<div class="filebtns">
 					<button
 						class="btn"
 						type="button"
-						disabled={remote.link.kind !== "open" || working !== null}
+						disabled={(remote ? remote.link.kind !== "open" : false) || working !== null}
 						onClick={() => void offerSync()}
 					>
 						<Icon name="remote" size={15} />
-						<span>Sync with the main device</span>
+						<span>{remote ? "Sync with the main device" : "Sync with the remote"}</span>
 					</button>
 				</div>
 			)}

@@ -80,7 +80,25 @@ async function closeRoom(): Promise<void> {
 	if (old) await fetch(`/pair/${old.id}?key=${old.key}`, { method: "DELETE" }).catch(() => undefined);
 }
 
+// ---- what this device asks the remote: its library, for a sync ----
+
+let nextAsk = 1;
+const asking = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+
+/** Ask the connected remote to do something. Rejects if no remote is connected, or with its error. */
+export function askRemote<T>(action: string, args: unknown[]): Promise<T> {
+	const to = wire;
+	if (state.kind !== "paired" || !to) return Promise.reject(new Error("No remote is connected."));
+	const id = nextAsk++;
+	return new Promise<T>((resolve, reject) => {
+		asking.set(id, { resolve: resolve as (value: unknown) => void, reject });
+		to.send({ t: "ask", id, m: action, a: args });
+	});
+}
+
 function closePeer(): void {
+	for (const pending of asking.values()) pending.reject(new Error("Lost the connection to the remote."));
+	asking.clear();
 	stopPushing?.();
 	stopPushing = null;
 	wire = null;
@@ -262,7 +280,13 @@ function serve(open: RTCDataChannel): void {
 	};
 	to.onMessage = (message) => {
 		if (message.t === "call") void answerCall(to, message);
-		else if (message.t === "bye") {
+		else if (message.t === "answer") {
+			const pending = asking.get(Number(message.id));
+			if (!pending) return;
+			asking.delete(Number(message.id));
+			if (message.ok) pending.resolve(message.value);
+			else pending.reject(new Error(String(message.error)));
+		} else if (message.t === "bye") {
 			session++;
 			closePeer();
 			forget();

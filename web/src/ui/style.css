@@ -2817,17 +2817,18 @@ body.offline .side [data-needs-amp] .btn {
 	align-items: baseline;
 	justify-content: space-between;
 	gap: 10px;
-	padding: 10px 14px;
+	padding: 14px 16px;
 	border-radius: 8px;
 	border: 1px solid var(--line);
 	background: var(--panel-2);
 }
 
-.paircode {
+/* `.pairtext p` sets 14px; the code must win over it: it is what the other device needs. */
+.pairtext .paircode {
 	margin: 0;
-	font: 700 28px / 1 var(--font-mono);
+	font: 700 40px / 1 var(--font-mono);
 	font-variant-numeric: tabular-nums;
-	letter-spacing: 0.08em;
+	letter-spacing: 0.1em;
 	color: var(--ink);
 }
 

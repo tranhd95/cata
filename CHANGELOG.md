@@ -12,9 +12,9 @@ This file records the important changes to Cata. The format follows
   different app, with no sign-in in Cata. On a computer, the file downloads, as before. Chrome shares
   only some types of file, so there the name gets `.txt` at the end. The imports accept `.txt` files.
 - **Sync** of the libraries between the main device and a remote. When the remote connects and the two
-  libraries are different, it asks to sync them, with "Don't ask again". The button **Sync with the
-  main device** is under the library on the remote. Sync copies only what is missing on each side, and
-  deletes nothing.
+  libraries are different, it asks to sync them, with "Don't ask again". A button under the library
+  syncs at any time: **Sync with the main device** on the remote, **Sync with the remote** on the main
+  device. Sync copies only what is missing on each side, and deletes nothing.
 - Cata connects to a Catalyst 100 or 200 as that model. These models have the same MIDI table as the
   Catalyst 60 with firmware 2, so Cata should work with them. They are not tested, so the page shows
   **Not tested** and a warning.
@@ -26,6 +26,7 @@ This file records the important changes to Cata. The format follows
 
 ### Changed
 
+- The six-digit remote code is large now (40 px). A style for the text near it made it small.
 - The welcome dialog and the documents tell which amps Cata supports: firmware 2.02, tested on the
   Catalyst 60.
 - The welcome dialog shows the exact build, for example 0.1.1-3-gf10fb01. Before, all builds between

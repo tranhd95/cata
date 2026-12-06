@@ -250,7 +250,7 @@ test("the main device keeps the drafts: a save or a discard on the remote shows 
 	await expect(gain(remote)).toHaveAttribute("aria-valuetext", "30 %");
 });
 
-test("the remote offers to sync the libraries when it connects, and Sync makes them the same", async ({
+test("the remote offers to sync the libraries when it connects; Sync on either device makes them the same", async ({
 	page,
 	browser,
 }) => {
@@ -283,4 +283,20 @@ test("the remote offers to sync the libraries when it connects, and Sync makes t
 
 	await remote.getByRole("button", { name: "Sync with the main device" }).click();
 	await expect(remote.locator(".toast")).toContainText("The two libraries have the same presets.");
+
+	// the main device syncs too, from its own button; it does not have the "ask" setting of the remote
+	await computer.getByRole("button", { name: "Settings of preset 1B" }).click();
+	await computer.getByRole("button", { name: "Copy to library" }).click();
+	await expect(computer.locator("#library .pmain")).toHaveText(["Clean Sparkle", "Edge of Breakup"]);
+	await computer.keyboard.press("Escape");
+	await computer.getByRole("button", { name: "Sync with the remote" }).click();
+	const fromMain = computer.getByRole("dialog", { name: "Sync the libraries" });
+	await expect(fromMain).toContainText("1 preset from this device goes to the remote.");
+	await expect(fromMain.getByRole("checkbox")).toHaveCount(0);
+	await fromMain.getByRole("button", { name: "Sync" }).click();
+	await expect(remote.locator("#library .pmain")).toHaveText(["Clean Sparkle", "Edge of Breakup"]);
+	await expect(remote.locator(".toast")).toContainText("The main device added a preset to the library.");
+	await expect(computer.locator(".toast")).toContainText(
+		"Libraries synced: 0 presets came here, 1 preset went to the remote.",
+	);
 });

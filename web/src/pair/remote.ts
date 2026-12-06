@@ -97,6 +97,7 @@ export class RemoteDevice implements DeviceApi {
 	readonly #calls = new Map<number, Pending>();
 	readonly #listeners = new Set<(snapshot: Snapshot) => void>();
 	#presets: SharedPresets | null = null;
+	#answer: ((action: string, args: unknown[]) => Promise<unknown>) | null = null;
 	readonly #presetListeners = new Set<(presets: SharedPresets) => void>();
 
 	constructor(code: string) {
@@ -233,6 +234,28 @@ export class RemoteDevice implements DeviceApi {
 	}
 	importSound(file: unknown): Promise<string[]> {
 		return this.#call("importSound", [file]);
+	}
+
+	/** What this remote does when the main device asks something of it (its library, for a sync). */
+	answerMain(handler: (action: string, args: unknown[]) => Promise<unknown>): void {
+		this.#answer = handler;
+	}
+
+	async #answerAsk(message: Message): Promise<void> {
+		const wire = this.#wire;
+		const id = message.id;
+		try {
+			if (!this.#answer) throw new Error("The remote cannot do that.");
+			const value = await this.#answer(String(message.m), Array.isArray(message.a) ? message.a : []);
+			wire?.send({ t: "answer", id, ok: true, value: value ?? null });
+		} catch (error) {
+			wire?.send({
+				t: "answer",
+				id,
+				ok: false,
+				error: error instanceof Error ? error.message : String(error),
+			});
+		}
 	}
 
 	// ---- the twelve presets: the main device keeps them ----
@@ -407,6 +430,9 @@ export class RemoteDevice implements DeviceApi {
 			case "presets":
 				this.#presets = message.presets as SharedPresets;
 				for (const listener of this.#presetListeners) listener(this.#presets);
+				break;
+			case "ask":
+				void this.#answerAsk(message);
 				break;
 			case "rejoin":
 				if (typeof message.code === "string") remember(message.code);

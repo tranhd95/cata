@@ -134,10 +134,12 @@ Each browser keeps its own library (`web/src/ui/storage.ts`). When the remote pl
 library, it tells the main device, which then has no current preset. Thus the main device does not
 take the sound as a draft of a slot, and the remote keeps the draft of its library preset.
 
-Sync of the libraries (`web/src/ui/sync.ts`) runs on the remote. It gets the saved presets of the main
-device's library, and compares them by settings, not by name. It sends the presets that the main device
-does not have, and adds the presets that it does not have. `addToLibrary` gives a number to a name that
-is taken. Sync deletes nothing. The library calls do not need the amp.
+Sync of the libraries (`web/src/ui/sync.ts`) runs on the device where you select it. It gets the saved
+presets of the other device's library, and compares them by settings, not by name. It sends the presets
+that the other device does not have, and adds the presets that it does not have. `addToLibrary` gives a
+number to a name that is taken. Sync deletes nothing. The library calls do not need the amp. The remote
+asks with `presets.libraryList` and `presets.libraryAdd`. The main device asks the remote with an `ask`
+message, and the remote replies with an `answer` message (`askRemote` in `host.ts`).
 
 | File                                                  | Contents                                                      |
 | ----------------------------------------------------- | ------------------------------------------------------------- |
