@@ -1,6 +1,6 @@
 {
 	"name": "cata-web",
-	"version": "0.1.1",
+	"version": "0.2.0-rc.1",
 	"private": true,
 	"description": "Unofficial browser editor for the Line 6 Catalyst guitar amp, over Web MIDI. Not affiliated with Line 6 or Yamaha Guitar Group.",
 	"license": "MIT",
