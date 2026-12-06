@@ -33,9 +33,9 @@ async function startPairing(computer: Page): Promise<{ link: string; code: strin
 	return pairAgain(computer);
 }
 
-/** Show a new code on the computer, as "Pair a phone" does. */
+/** Show a new code on the computer, as "Remote control" does. */
 async function pairAgain(computer: Page): Promise<{ link: string; code: string }> {
-	// "Pair a phone" shows once an amp is connected; there is none here, so start it the way it would.
+	// "Remote control" shows once an amp is connected; there is none here, so start it the way it would.
 	await computer.evaluate(async () => {
 		const url =
 			performance
@@ -119,7 +119,7 @@ test.beforeEach(async ({ browser, page }, testInfo) => {
 });
 
 const pairedPhone = (handset: Page) =>
-	expect(handset.locator("#status")).toHaveText("The computer is not connected to the amp.", {
+	expect(handset.locator("#status")).toHaveText("The main device is not connected to the amp.", {
 		timeout: 20_000,
 	});
 
@@ -134,18 +134,18 @@ test("the phone that opens the QR link is in at once; it comes back after a relo
 	// no question anywhere: the code was the proof
 	await pairedPhone(handset);
 	await expect(handset.locator(".pairsheet")).toHaveCount(0);
-	await expect(computer.locator("#pair")).toContainText("Android phone paired");
+	await expect(computer.locator("#pair")).toContainText("Remote: Android phone");
 	expect(new URL(handset.url()).hash).toBe(""); // the code is used up
 
 	// a reload of the phone reconnects on its own
 	await handset.reload();
 	await pairedPhone(handset);
-	await expect(computer.locator("#pair")).toContainText("Android phone paired");
+	await expect(computer.locator("#pair")).toContainText("Remote: Android phone");
 
 	// unpairing on the computer tells the phone, which offers no pointless "Try again"
 	await computer.locator("#pair").click();
-	await computer.getByRole("button", { name: "Unpair" }).click();
-	await expect(handset.getByRole("dialog")).toContainText("The computer ended the pairing");
+	await computer.getByRole("button", { name: "Stop remote" }).click();
+	await expect(handset.getByRole("dialog")).toContainText("The main device stopped the remote");
 	await expect(handset.getByRole("button", { name: "Try again" })).toHaveCount(0);
 	await expect(computer.locator("#pair")).toHaveCount(0); // without an amp here, there is nothing to pair
 
@@ -164,15 +164,15 @@ test("a phone pairs by typing the six digits; a reload of the computer's tab kee
 	// a phone with no amp of its own offers to pair with a computer, on its start sheet
 	const handset = await phone(browser);
 	const start = handset.getByRole("dialog", { name: "How do you want to start?" });
-	await expect(start.getByRole("region", { name: "Pair with a computer" })).toBeVisible();
-	await start.getByLabel("Code from the computer").fill(code);
-	await handset.getByRole("button", { name: "Pair", exact: true }).click();
+	await expect(start.getByRole("region", { name: "Use as a remote" })).toBeVisible();
+	await start.getByLabel("Code from the main device").fill(code);
+	await handset.getByRole("button", { name: "Join", exact: true }).click();
 	await pairedPhone(handset);
-	await expect(computer.locator("#pair")).toContainText("Android phone paired");
+	await expect(computer.locator("#pair")).toContainText("Remote: Android phone");
 
 	// the computer's tab reloads: the phone gets back in on its own
 	await computer.reload();
-	await expect(computer.locator("#pair")).toContainText("Android phone paired", { timeout: 20_000 });
+	await expect(computer.locator("#pair")).toContainText("Remote: Android phone", { timeout: 20_000 });
 	await expect(handset.locator(".pairsheet")).toHaveCount(0);
 	await computer
 		.getByRole("dialog", { name: "How do you want to start?" })
@@ -181,11 +181,11 @@ test("a phone pairs by typing the six digits; a reload of the computer's tab kee
 
 	// after unpairing, the phone pairs again with a new typed code
 	await computer.locator("#pair").click();
-	await computer.getByRole("button", { name: "Unpair" }).click();
-	await expect(handset.getByRole("dialog")).toContainText("The computer ended the pairing");
+	await computer.getByRole("button", { name: "Stop remote" }).click();
+	await expect(handset.getByRole("dialog")).toContainText("The main device stopped the remote");
 	const { code: again } = await pairAgain(computer);
-	await handset.getByLabel("Code from the computer").fill(again);
-	await handset.getByRole("button", { name: "Pair", exact: true }).click();
+	await handset.getByLabel("Code from the main device").fill(again);
+	await handset.getByRole("button", { name: "Join", exact: true }).click();
 	await pairedPhone(handset);
 });
 

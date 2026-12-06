@@ -31,7 +31,7 @@ export const closeStart = () => set(false);
 const hasMidi = () => simulated || "requestMIDIAccess" in navigator;
 
 function Half(props: {
-	icon: "amp" | "phone";
+	icon: "amp" | "remote";
 	title: string;
 	kind: "usb" | "pair";
 	children: ComponentChildren;
@@ -85,7 +85,9 @@ function ConnectHalf() {
 	let list: ComponentChildren;
 	let button: ComponentChildren;
 	if (!hasMidi()) {
-		list = <p class="warn">This browser has no Web MIDI. Use Chrome or Edge, or pair with a computer.</p>;
+		list = (
+			<p class="warn">This browser has no Web MIDI. Use Chrome or Edge, or use this device as a remote.</p>
+		);
 	} else if (amps === null) {
 		list = <p class="hint">Select “Allow” when the browser asks for MIDI device access.</p>;
 		button = (
@@ -158,14 +160,14 @@ function ConnectHalf() {
 
 function PairHalf() {
 	return (
-		<Half icon="phone" title="Pair with a computer" kind="pair">
+		<Half icon="remote" title="Use as a remote" kind="pair">
 			<ol class="steps">
 				<li>Join the same local Wi-Fi network with any VPN turned off.</li>
-				<li>On the computer connected to the amp, open Cata and select “Pair a phone”.</li>
+				<li>On the main device, the one connected to the amp, open Cata and select “Remote control”.</li>
 				<li>
 					{canScan()
-						? "Scan the QR code below, or enter the 6-digit pairing code."
-						: "Scan the QR code with your phone camera, or enter the 6 digits below."}
+						? "Scan the QR code below, or enter the 6-digit code."
+						: "Scan the QR code with the camera of this device, or enter the 6 digits below."}
 				</li>
 			</ol>
 			<div class="halfend">

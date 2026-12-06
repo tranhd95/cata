@@ -33,9 +33,9 @@ Unlike Line 6 Catalyst Edit (a desktop-only installable app with no phone remote
 ## Capabilities and Constraints
 
 - **Runtime footprint**: Keep minimal runtime dependencies — Preact only (`cata-core` workspace package), no heavy UI frameworks, no external CDNs, and platform system UI/monospace font stacks only (user explicitly declined bundling self-hosted WOFF2 fonts).
-- **Functional preservation**: Preserve full WebRTC phone pairing, Catalyst Edit `.catl6p` / `.catl6a` file compatibility, bidirectional hardware MIDI sync, preset draft/library persistence, and all amp/effect/deep controls.
+- **Functional preservation**: Preserve the full WebRTC remote (pairing), Catalyst Edit `.catl6p` / `.catl6a` file compatibility, bidirectional hardware MIDI sync, preset draft/library persistence, and all amp/effect/deep controls.
 - **Legal & safety**: Retain the clear unofficial disclaimer ("Not affiliated with, endorsed by or supported by Line 6 or Yamaha Guitar Group"), firmware 2.02 tested-scope notice, and safeguards against accidentally overwriting hardware presets.
-- **Browser constraints**: Web MIDI runs in Chromium desktop/Android browsers; iOS/iPadOS browsers have no Web MIDI and reach the amp exclusively through phone pairing.
+- **Browser constraints**: Web MIDI runs in Chromium desktop/Android browsers; other browsers reach the amp only as a remote, over WebRTC, which all modern browsers have.
 
 ## Brand Commitments
 

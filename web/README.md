@@ -1,8 +1,8 @@
 # cata-web
 
 `cata-web` is the editor page of Cata. It connects to the Line 6 Catalyst 60 over Web MIDI, and it
-uses [`cata-core`](../core/README.md) for the protocol. It also contains the small server that pairs a
-phone with the computer.
+uses [`cata-core`](../core/README.md) for the protocol. It also contains the small server that
+connects a remote to the main device.
 
 For the functions of the page, read the [user guide](../docs/user-guide.md).
 
@@ -16,7 +16,7 @@ Run `pnpm install` one time in the top folder of the repository. Then, in this f
 
 ```sh
 pnpm dev            # the editor at http://localhost:5173 (build the core first, or use `pnpm dev` at the top)
-pnpm dev:pair       # the same, open to the local network, to pair a phone
+pnpm dev:pair       # the same, open to the local network, to connect a remote
 pnpm check          # lint and types
 pnpm build          # the production build in dist/
 pnpm serve          # serve dist/ and the pairing messages (port $PORT, or 8080)
@@ -27,8 +27,8 @@ pnpm test:amp       # the page on a real amp. CAUTION: it writes presets. Read d
 
 - To use the demo amp, open <http://localhost:5173/?demo>. To connect to it from the start screen, open
   `?sim`. See [docs/testing.md](../docs/testing.md#the-simulated-amp).
-- To pair a real phone with the dev server, use `pnpm dev:pair`. The pairing link then contains the
-  network address of this computer, not `localhost`.
+- To connect a real phone as a remote to the dev server, use `pnpm dev:pair`. The link in the QR code
+  then contains the network address of this computer, not `localhost`.
 - To host the page, read [docs/hosting.md](../docs/hosting.md).
 
 ## Dependencies

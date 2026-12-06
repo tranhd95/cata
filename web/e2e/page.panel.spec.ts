@@ -69,8 +69,8 @@ test("without an amp, the start sheet offers both ways in; Connect opens it agai
 	await page.goto("/");
 	const start = page.getByRole("dialog", { name: "How do you want to start?" });
 	await expect(start.getByRole("region", { name: "Connect the amp" })).toBeVisible();
-	await expect(start.getByRole("region", { name: "Pair with a computer" })).toBeVisible();
-	await expect(start.getByLabel("Code from the computer")).toBeVisible();
+	await expect(start.getByRole("region", { name: "Use as a remote" })).toBeVisible();
+	await expect(start.getByLabel("Code from the main device")).toBeVisible();
 	await start.getByRole("button", { name: "Close", exact: true }).click();
 	await expect(start).toHaveCount(0);
 	await page.locator("#read").click();

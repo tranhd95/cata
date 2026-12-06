@@ -61,8 +61,9 @@ async function openRoom(
 	key?: string,
 ): Promise<{ id: string; code: string | null; key: string }> {
 	const res = await post("/pair", id ? { id, key } : {});
-	if (res.status === 429) throw new Error("Too many pairings from this network. Try again in a few minutes.");
-	if (res.status !== 200 || !res.body) throw new Error("The pairing server did not reply. Try again.");
+	if (res.status === 429)
+		throw new Error("Too many remote codes from this network. Try again in a few minutes.");
+	if (res.status !== 200 || !res.body) throw new Error("The server did not reply. Try again.");
 	const { body } = res;
 	return {
 		id: String(body.id),
@@ -95,10 +96,10 @@ async function waitOffer(my: number): Promise<{ sdp: string; name: string } | nu
 	const res = await signal(`/pair/${current.id}/offer?key=${current.key}`, { wait: () => my === session });
 	if (my !== session) return null;
 	if (res.status === 404) throw Object.assign(new Error("The code expired. Start again."), { expired: true });
-	if (res.status !== 200) throw new Error("The pairing server did not reply. Try again.");
+	if (res.status !== 200) throw new Error("The server did not reply. Try again.");
 	const offer = JSON.parse(String(res.body?.message)) as { sdp?: unknown; name?: unknown };
-	if (typeof offer.sdp !== "string") throw new Error("The phone sent a message that is not correct.");
-	return { sdp: offer.sdp, name: typeof offer.name === "string" ? offer.name.slice(0, 40) : "A phone" };
+	if (typeof offer.sdp !== "string") throw new Error("The remote sent a message that is not correct.");
+	return { sdp: offer.sdp, name: typeof offer.name === "string" ? offer.name.slice(0, 40) : "A device" };
 }
 
 async function prepareAnswer(sdp: string): Promise<void> {
@@ -118,7 +119,7 @@ async function connect(my: number, again = false): Promise<void> {
 	const current = room;
 	if (!current || !pc || !answer) throw new Error("Nothing to connect to.");
 	const res = await post(`/pair/${current.id}/answer`, { key: current.key, message: answer });
-	if (res.status !== 204) throw new Error("The pairing server did not reply. Try again.");
+	if (res.status !== 204) throw new Error("The server did not reply. Try again.");
 	room = null; // the server closes the room once the phone has the answer
 	const connection = pc;
 	await opened(connection, () => channel);
@@ -126,7 +127,7 @@ async function connect(my: number, again = false): Promise<void> {
 	serve(channel);
 	set({ kind: "paired", name: peer }, false);
 	if (again) celebrate("Reconnected", peer, true);
-	else celebrate("Phone paired", `${peer} is now a remote for this page.`);
+	else celebrate("Remote connected", `${peer} now controls the amp through this page.`);
 }
 
 /** Show a new code and wait for a phone. */
@@ -189,8 +190,8 @@ async function answerCall(to: Wire, message: Message): Promise<void> {
 	const id = message.id;
 	const call = CALLS[String(message.m)];
 	try {
-		if (!call) throw new Error(`This computer cannot do “${String(message.m)}”.`);
-		if (!device.connected) throw new Error("The computer is not connected to the amp.");
+		if (!call) throw new Error(`The main device cannot do “${String(message.m)}”.`);
+		if (!device.connected) throw new Error("The main device is not connected to the amp.");
 		const args = Array.isArray(message.a) ? message.a : [];
 		const value = await call(args, (done) => to.send({ t: "progress", id, done }));
 		to.send({ t: "res", id, ok: true, value: value ?? null });
@@ -302,7 +303,7 @@ if (!remote) {
 		if (kept && typeof kept.rejoin === "string") {
 			rejoin = kept.rejoin;
 			rejoinKey = typeof kept.key === "string" ? kept.key : null;
-			peer = typeof kept.peer === "string" ? kept.peer : "A phone";
+			peer = typeof kept.peer === "string" ? kept.peer : "A device";
 			void waitForReturn();
 		}
 	} catch {

@@ -27,13 +27,13 @@ export function PairButton() {
 			id="pair"
 			class={`btn pairbtn${paired ? " on" : away ? " away" : ""}`}
 			type="button"
-			data-tip="Use a phone as a remote for this page."
+			data-tip="Control the amp from another device: a phone, a tablet or a computer."
 			onClick={() =>
 				state.kind === "off" || state.kind === "error" ? void startPairing() : showPairDialog(true)
 			}
 		>
-			<Icon name="phone" />
-			<span class="pt">{paired ? `${state.name} paired` : away ? "Phone away" : "Pair a phone"}</span>
+			<Icon name="remote" />
+			<span class="pt">{paired ? `Remote: ${state.name}` : away ? "Remote away" : "Remote control"}</span>
 		</button>
 	);
 }
@@ -45,7 +45,7 @@ function Qr({ text }: { text: string }) {
 			class="qr"
 			viewBox={`0 0 ${size} ${size}`}
 			role="img"
-			aria-label="QR code with the pairing link"
+			aria-label="QR code with the remote link"
 			data-link={text}
 		>
 			<rect width={size} height={size} fill="#fff" />
@@ -83,7 +83,7 @@ function WaitingBody({ url, code }: { url: string; code: string }) {
 		<div class="pairwait">
 			<Qr text={url} />
 			<div class="pairtext">
-				<p>Scan this QR code with your phone camera, or open Cata on your phone and enter:</p>
+				<p>Scan this QR code with the camera of the other device. Or open Cata on it and enter:</p>
 				<div class="paircode-row">
 					<p class="paircode">
 						{code.slice(0, 3)} {code.slice(3)}
@@ -104,7 +104,7 @@ function WaitingBody({ url, code }: { url: string; code: string }) {
 				</div>
 				<ul class="hints">
 					<li>Both devices must be on the same Wi-Fi with any VPN turned off.</li>
-					<li>Single-use code valid for 10 minutes. Show it only to your phone.</li>
+					<li>Single-use code, valid for 10 minutes. Show it only to your own devices.</li>
 				</ul>
 			</div>
 		</div>
@@ -131,11 +131,11 @@ export function PairDialog() {
 
 	if (!open) return null;
 	let body: ComponentChildren;
-	let title = "Pair a phone";
+	let title = "Remote control";
 	const done = (
 		<div class="actions">
 			<button class="btn" type="button" onClick={() => void stopPairing()}>
-				Unpair
+				Stop remote
 			</button>
 			<button class="apply" type="button" onClick={() => showPairDialog(false)}>
 				Done
@@ -144,7 +144,7 @@ export function PairDialog() {
 	);
 	switch (state.kind) {
 		case "starting":
-			body = <p class="hint">Getting a pairing code…</p>;
+			body = <p class="hint">Getting a code…</p>;
 			break;
 		case "waiting":
 			body = <WaitingBody url={state.url} code={state.code} />;
@@ -153,18 +153,18 @@ export function PairDialog() {
 			body = <p class="hint">Connecting to {state.name}…</p>;
 			break;
 		case "paired":
-			title = "Phone paired";
+			title = "Remote connected";
 			body = (
 				<>
 					<p>
-						<b>{state.name}</b> is paired and has full control of the amp. Keep this tab open.
+						<b>{state.name}</b> is connected and has full control of the amp. Keep this tab open.
 					</p>
 					{done}
 				</>
 			);
 			break;
 		case "lost":
-			title = "Phone away";
+			title = "Remote away";
 			body = (
 				<>
 					<p>
@@ -175,7 +175,7 @@ export function PairDialog() {
 			);
 			break;
 		case "error":
-			title = "Pairing failed";
+			title = "The remote did not start";
 			body = (
 				<>
 					<p class="warn">{state.message}</p>
@@ -280,7 +280,7 @@ function Scanner({ onCode }: { onCode: (code: string) => void }) {
 				} catch {
 					// not ready yet
 				}
-				if (other) setProblem("This is not a Cata pairing code.");
+				if (other) setProblem("This is not a Cata remote code.");
 				timer = window.setTimeout(look, 100);
 			};
 			void look();
@@ -304,7 +304,8 @@ export function JoinForm({ intro = true }: { intro?: boolean }) {
 		<div class="pairentry">
 			{intro && (
 				<p>
-					On the computer, open Cata and select “Pair a phone”. Then scan the QR code, or enter the 6 digits.
+					On the main device, open Cata and select “Remote control”. Then scan the QR code, or enter the 6
+					digits.
 				</p>
 			)}
 			{scanning ? (
@@ -329,12 +330,12 @@ export function JoinForm({ intro = true }: { intro?: boolean }) {
 					autocomplete="one-time-code"
 					maxLength={7}
 					placeholder="123 456"
-					aria-label="Code from the computer"
+					aria-label="Code from the main device"
 					value={code}
 					onInput={(event) => setCode(event.currentTarget.value.replace(/\D/g, "").slice(0, 6))}
 				/>
 				<button class={ready ? "apply" : "btn"} type="submit" disabled={!ready}>
-					Pair
+					Join
 				</button>
 			</form>
 		</div>
@@ -356,7 +357,7 @@ function PhoneSheet({ title, children }: { title: string; children: ComponentChi
 			>
 				<header>
 					<h2>
-						<Icon name="phone" /> {title}
+						<Icon name="remote" /> {title}
 					</h2>
 				</header>
 				<div class="savebody">{children}</div>
@@ -365,7 +366,7 @@ function PhoneSheet({ title, children }: { title: string; children: ComponentChi
 	);
 }
 
-/** On the phone: what the connection to the computer is doing, until it is open. */
+/** On the remote: what the connection to the main device is doing, until it is open. */
 export function GuestNotice() {
 	useUi();
 	if (!remote) return null;
@@ -373,21 +374,21 @@ export function GuestNotice() {
 	if (link.kind === "open") return null;
 	const leave = (
 		<button class="btn" type="button" onClick={() => void remote?.disconnect()}>
-			Use without the computer
+			Use without the main device
 		</button>
 	);
 	let body: ComponentChildren;
 	switch (link.kind) {
 		case "joining":
 		case "connecting":
-			body = <p class="hint">Connecting to the computer…</p>;
+			body = <p class="hint">Connecting to the main device…</p>;
 			break;
 		case "reconnecting":
 		case "lost":
 			body = (
 				<>
 					<p>Connection lost. Reconnecting automatically…</p>
-					<p class="hint">Keep the computer's Cata tab open.</p>
+					<p class="hint">Keep Cata open on the main device.</p>
 					<div class="actions">{leave}</div>
 				</>
 			);
@@ -404,7 +405,7 @@ export function GuestNotice() {
 						</div>
 					)}
 					<p class="paironce">
-						<b>Pair again</b>
+						<b>Connect again</b>
 					</p>
 					<JoinForm />
 					<div class="actions">{leave}</div>
@@ -412,7 +413,7 @@ export function GuestNotice() {
 			);
 			break;
 	}
-	return <PhoneSheet title="Remote for the computer">{body}</PhoneSheet>;
+	return <PhoneSheet title="Remote for the main device">{body}</PhoneSheet>;
 }
 
 /** The check mark that says pairing worked. */

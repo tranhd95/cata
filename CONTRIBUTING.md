@@ -97,14 +97,14 @@ Use these words:
 | Word          | Meaning                                                                              |
 | ------------- | ------------------------------------------------------------------------------------ |
 | amp           | The Catalyst amplifier                                                               |
-| computer      | The device that is connected to the amp with a USB cable                             |
-| phone         | A phone or tablet that controls the amp through the computer, also an iPhone or iPad |
+| main device   | The device that is connected to the amp with a USB cable                             |
+| remote        | A second device with a browser that controls the amp through the main device         |
 | preset        | One of the twelve stored sounds, 1A to 6B                                            |
 | Manual        | The mode where the amp plays the positions of its own knobs                          |
 | draft         | Changes to a preset that are not saved on the amp                                    |
 | library       | Presets that Cata keeps in the browser, not on the amp                               |
 | set           | All twelve presets in one file (`.catl6a`)                                           |
-| pair, unpair  | Connect a phone to the computer, and stop that connection                            |
+| pairing       | In code and in technical documents: how a remote connects to the main device         |
 | Catalyst Edit | The editor program from Line 6                                                       |
 
 ## Releasing

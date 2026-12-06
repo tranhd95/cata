@@ -10,15 +10,15 @@ The browser communicates with the amp directly, over USB. The server never touch
 or the library. It does only two things:
 
 - It sends the files of the page.
-- When you pair a phone, it passes two messages between the phone and the computer. After that, the two
-  devices communicate directly.
+- When you start a remote, it passes two messages between the remote and the main device. After that,
+  the two devices communicate directly.
 
 Host Cata if you want to:
 
 - Use a copy that you control, for example a changed copy, or a fixed version.
 - Let other people, for example your band, use your copy.
 
-For all other uses, [usecata.app](https://usecata.app) is sufficient. You can pair a phone and install
+For all other uses, [usecata.app](https://usecata.app) is sufficient. You can use a remote and install
 Cata as an app from it.
 
 ## Requirements
@@ -184,6 +184,6 @@ Without the argument, the image has the version in `package.json`. In Compose, g
 ## Static hosting
 
 You can also put `web/dist/` on a static host. Then send the requests to `/pair` to `serve.ts`.
-Without `/pair`, all functions of the page operate, but you cannot pair a phone.
+Without `/pair`, all functions of the page operate, but you cannot use a remote.
 
 The page uses no external sites: no CDN, no fonts from other servers and no analytics.

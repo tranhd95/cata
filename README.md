@@ -2,8 +2,8 @@
 
 Cata is an unofficial editor for the Line 6 Catalyst 60 guitar amp. It runs in a web browser and
 connects to the amp over USB with Web MIDI. You do not install a program, and you do not make an
-account. A phone or tablet on the same Wi-Fi network, also an iPhone or iPad, can control the amp
-through the connected computer.
+account. Any second device with a browser on the same Wi-Fi network can be a remote for the amp: a
+phone, a tablet or a different computer.
 
 ### Try it at [usecata.app](https://usecata.app), without any installation
 
@@ -31,29 +31,27 @@ select “Add to Home Screen”. Cata then opens like a real app, icon and all.
 - **Preset manager.** Rename, copy, move and swap presets. Save or discard all changes in one step.
 - **Library.** Keep presets in the browser that are not on the amp.
 - **Catalyst Edit files.** Open and save one preset (`.catl6p`) or a set of twelve (`.catl6a`).
-- **Phone remote.** Pair a phone or tablet, also an iPhone or iPad, with a QR code or a six-digit code.
-  It gets the full page.
+- **Remote.** Control the amp from any second device with a browser. Scan a QR code or type a
+  six-digit code. The remote gets the full page, and both devices stay in control.
 - **Demo amp.** Try Cata without an amp, in all browsers, with a simulated Catalyst 60.
 - **Installable.** Install Cata as an app from a site that uses HTTPS.
 
 ## Browser support
 
-You can use Cata in two modes:
+A device can have one of two roles:
 
-- 🔌 **Connected:** the browser connects directly to the amp with a USB cable.
-- 📱 **Paired:** a phone or tablet controls the amp through the connected computer, over Wi-Fi.
+- 🔌 **Main device:** its browser connects directly to the amp with a USB cable. This needs Web MIDI.
+- 🔄 **Remote:** a second device controls the amp through the main device, over Wi-Fi. **Any device
+  with a modern browser can be a remote.**
 
-| Browser                       | 🔌 Connected  | 📱 Paired |
-| ----------------------------- | ------------ | -------- |
-| Chrome, Edge on a computer    | ✅ Yes        | ✅ Yes    |
-| Chrome on Android             | ❔ Not tested | ✅ Yes    |
-| Firefox                       | ❔ Not tested | ✅ Yes    |
-| Safari on a Mac               | ❌ No         | ✅ Yes    |
-| iPhone and iPad, all browsers | ❌ No         | ✅ Yes    |
+| Browser                                    | 🔌 Main device | 🔄 Remote |
+| ------------------------------------------ | ------------- | -------- |
+| Chrome, Edge on a computer                 | ✅ Yes         | ✅ Yes    |
+| Chrome on Android                          | ✅ Yes         | ✅ Yes    |
+| Firefox                                    | ❔ Not tested  | ✅ Yes    |
+| Safari, and all browsers on iPhone or iPad | ❌ No          | ✅ Yes    |
 
-**iPhone and iPad are supported in paired mode.** Connect the amp to a computer with Chrome or Edge.
-Then pair the iPhone or iPad with that computer. iPhone, iPad and Safari cannot connect to the amp
-directly, because they have no Web MIDI.
+We test the remote in the browsers in the table. Other modern browsers should also operate.
 
 ## Supported amps
 
@@ -108,8 +106,8 @@ To run your own copy, for example to change the code:
 
 | Document                             | Contents                                                          |
 | ------------------------------------ | ----------------------------------------------------------------- |
-| [User guide](docs/user-guide.md)     | Connect, edit, presets, files, phone remote, limits, problems     |
-| [Architecture](docs/architecture.md) | The packages, the transport, the amp's protocol, pairing          |
+| [User guide](docs/user-guide.md)     | Connect, edit, presets, files, remote, limits, problems           |
+| [Architecture](docs/architecture.md) | The packages, the transport, the amp's protocol, the remote       |
 | [Testing](docs/testing.md)           | Unit tests, the simulated amp, browser tests, tests on a real amp |
 | [Hosting](docs/hosting.md)           | Why to host Cata, and a recipe with Docker and Caddy              |
 | [`cata-core`](core/README.md)        | The protocol library, for other programs                          |
@@ -123,7 +121,7 @@ To run your own copy, for example to change the code:
 | Folder  | Package     | Contents                                                         |
 | ------- | ----------- | ---------------------------------------------------------------- |
 | `core/` | `cata-core` | The amp's protocol and data. No browser, Node or MIDI port code. |
-| `web/`  | `cata-web`  | The editor page over Web MIDI, and the pairing server.           |
+| `web/`  | `cata-web`  | The editor page over Web MIDI, and the server for the remote.    |
 | `docs/` |             | The documentation.                                               |
 
 `DESIGN.md` and `PRODUCT.md` are inputs for the design tool that made the page. See

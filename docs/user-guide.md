@@ -9,7 +9,7 @@ This guide tells you how to use Cata with a Line 6 Catalyst 60, 100 or 200.
 - [Presets and drafts](#presets-and-drafts)
 - [Library](#library)
 - [Files](#files)
-- [Use a phone as a remote](#use-a-phone-as-a-remote)
+- [Use a second device as a remote](#use-a-second-device-as-a-remote)
 - [Install Cata as an app](#install-cata-as-an-app)
 - [Limits](#limits)
 - [Problems and solutions](#problems-and-solutions)
@@ -22,23 +22,21 @@ You need:
   100 and 200 have the same MIDI table, so Cata should work with them, but nobody has tested it. With
   a different firmware, Cata can show or send wrong values.
 - A USB cable.
-- A computer with Chrome or Edge. This computer connects to the amp with the USB cable.
-- Optional: a phone or tablet to use as a [paired remote](#use-a-phone-as-a-remote). iPhone and iPad
-  are supported in this mode.
-
-> [!NOTE]
-> Safari, and all browsers on iPhone and iPad, cannot connect to the amp directly, because they have
-> no Web MIDI. Pair them with a connected computer to control the amp.
+- A computer with Chrome or Edge, or an Android phone or tablet with Chrome. This is the main device:
+  it connects to the amp with the USB cable.
+- Optional: a second device with a browser, to use as a [remote](#use-a-second-device-as-a-remote).
+  Any phone, tablet or computer with a modern browser can be a remote.
 
 > [!IMPORTANT]
 > **Use one editor at a time.** The amp serves one editor. Before you connect, close Catalyst Edit,
 > other tabs of Cata and other programs that use the amp. Two editors at the same time give wrong
-> values.
+> values. A [remote](#use-a-second-device-as-a-remote) is not a second editor: it goes through Cata on
+> the main device.
 
 ## Try the demo amp
 
 You can try Cata without an amp. The demo uses a simulated Catalyst 60 that runs in your browser. It
-operates in all browsers, also on iPhone and iPad.
+operates in all browsers.
 
 1. Open Cata, for example [usecata.app](https://usecata.app).
 2. On the start screen, click **Try a demo amp**.
@@ -142,27 +140,57 @@ Catalyst Edit can open the files that Cata saves, and Cata can open the files th
 To save a set, Cata must load each preset on the amp and read it. This takes approximately 1.4 seconds
 for each preset. You hear each preset while Cata reads it.
 
-## Use a phone as a remote
+## Use a second device as a remote
 
-The computer keeps the USB connection to the amp. The phone or tablet controls the amp through the
-computer. This also operates on iPhone and iPad. The phone can do all the things that the page on the
-computer can do.
+A remote is a second device with a browser that controls the amp: a phone, a tablet or a different
+computer. The main device keeps the USB connection to the amp. The remote controls the amp through the
+main device. The remote gets the full page: it can do all the things that the main device can do.
 
-1. On the computer, connect the amp.
-2. On the computer, click **Pair a phone**. Cata shows a QR code and a six-digit code.
-3. On the phone, scan the QR code. As an alternative, open Cata on the phone, select
-   **Pair with a computer** and type the six digits.
-4. Keep the tab of Cata open on the computer.
+The two roles need different browser functions:
+
+- **The main device needs Web MIDI:** Chrome or Edge on a computer, or Chrome on Android.
+- **The remote needs only WebRTC,** which all modern browsers have. Thus any device with a modern
+  browser can be a remote. We test Chrome, Edge, Firefox and Safari.
+
+To start a remote:
+
+1. On the main device, connect the amp.
+2. On the main device, click **Remote control**. Cata shows a QR code and a six-digit code.
+3. On the second device, scan the QR code. As an alternative, open Cata on the second device, find
+   **Use as a remote** on the start screen, type the six digits and select **Join**.
+4. Keep the tab of Cata open on the main device.
 
 The two devices must be on the same Wi-Fi network. Turn off a VPN, or exclude the browser from it. The
 connection goes directly between the two browsers. No server relays it.
 
-- One phone can be paired at a time.
+- One remote can be connected at a time.
 - A code operates one time, for ten minutes.
-- Show the code only to your own phone. The computer shows the paired device.
-- If the connection stops, or a tab loads again, the phone connects again automatically. The tab on the
-  computer must stay open.
-- To stop the connection, click **Unpair** on the phone or on the computer.
+- Show the code only to your own devices. The main device shows the name of the remote.
+- If the connection stops, or a tab loads again, the remote connects again automatically. The tab on
+  the main device must stay open.
+- To stop the remote, click **Stop remote** on the remote or on the main device.
+
+### Use the two devices at the same time
+
+You can use the main device and the remote at the same time. A change on one device goes to the amp,
+and the other device shows it immediately. A preset that you select on one device also shows on the
+other device.
+
+But each device keeps its own drafts, its own copy of the saved presets, and its own library, in its
+own browser. They are not shared:
+
+- A change on one device shows as a draft on both devices, because both devices follow the amp.
+- When you save or discard a preset on one device, the other device does not know it. It still shows
+  the preset as changed, and it still has the old saved version.
+- The library on the remote is different from the library on the main device. To move presets from
+  one library to the other, export them to a file on one device, then import the file on the other
+  device. See [Files](#files).
+
+> [!WARNING]
+> **Save and discard only on the main device.** On the remote, do not save or discard a preset that
+> you saved on the main device. Discard on the remote loads the old saved version into the amp. Save
+> on the remote can write an old sound into the slot. Cata does not stop two devices that save at the
+> same time.
 
 ## Install Cata as an app
 
@@ -181,8 +209,9 @@ a different site that uses HTTPS. Then Cata opens in its own window, with its ow
 - The amp must load a preset to read it. Thus you hear each preset when Cata saves a set.
 - Some units are different from Catalyst Edit. The delay time is in milliseconds, where Catalyst Edit
   shows seconds. Some settings stay in percent.
-- Safari, and all browsers on iPhone and iPad, can control the amp only in paired mode. They have no
-  Web MIDI.
+- To connect to the amp directly, the browser must have Web MIDI. A browser without Web MIDI can
+  control the amp only as a remote.
+- Drafts and the library are not shared between the main device and the remote.
 
 ## Problems and solutions
 
@@ -194,5 +223,5 @@ a different site that uses HTTPS. Then Cata opens in its own window, with its ow
 | Cata shows "The amp was disconnected."         | The USB connection stopped.                             | Examine the cable. Click **Reconnect**.                                                       |
 | The values on the page are wrong.              | Two editors used the amp at the same time.              | Close the other editor. Click **Read from amp**.                                              |
 | A knob on the amp points to a different value. | The amp is in Manual, and you changed the knob in Cata. | This is correct. Cata shows the sound. See [Manual](#manual).                                 |
-| The phone does not pair.                       | The devices are on different networks, or a VPN is on.  | Connect both devices to the same Wi-Fi network. Turn off the VPN.                             |
-|                                                | The code is not valid.                                  | Codes operate one time, for ten minutes. Click **Pair a phone** again for a new code.         |
+| The remote does not connect.                   | The devices are on different networks, or a VPN is on.  | Connect both devices to the same Wi-Fi network. Turn off the VPN.                             |
+|                                                | The code is not valid.                                  | Codes operate one time, for ten minutes. Click **Remote control** again for a new code.       |

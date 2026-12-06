@@ -8,7 +8,7 @@ who use `cata-core` in a different program.
 - [The transport](#the-transport)
 - [How Cata communicates with the amp](#how-cata-communicates-with-the-amp)
 - [State, presets and drafts](#state-presets-and-drafts)
-- [Phone pairing](#phone-pairing)
+- [The remote (pairing)](#the-remote-pairing)
 - [Design files](#design-files)
 
 ## Overview
@@ -117,10 +117,16 @@ A different editor can change a preset while Cata is not connected. Cata then fi
 that is not the saved sound and not the draft. In this case, Cata takes the sound of the amp as the
 saved version. Thus Cata does not show a false draft.
 
-## Phone pairing
+## The remote (pairing)
 
-The computer is the host. It keeps the `Amp` and the Web MIDI connection. The phone uses a remote amp
-that has the same interface, and sends each request to the computer over a WebRTC data channel.
+The page calls this function **Remote control**. The code and this document call the connection
+**pairing**. The main device (the computer, or an Android device) is the host. It keeps the `Amp` and
+the Web MIDI connection. The remote, for example a phone, uses a remote amp that has the same
+interface, and sends each request to the main device over a WebRTC data channel.
+
+Only the amp's state goes over the data channel. Each browser keeps its own drafts, its own copy of
+the saved presets and its own library (`web/src/ui/storage.ts`). Thus a save on one device does not
+update the drafts on the other device.
 
 | File                                                  | Contents                                                      |
 | ----------------------------------------------------- | ------------------------------------------------------------- |

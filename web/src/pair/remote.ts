@@ -116,16 +116,16 @@ export class RemoteDevice implements DeviceApi {
 				...host,
 				midi:
 					midi.state === "connected"
-						? { ...midi, port: `${midi.port ?? "The amp"} on the computer` }
-						: { port: null, state: "idle", message: "The computer is not connected to the amp." },
+						? { ...midi, port: `${midi.port ?? "The amp"} on the main device` }
+						: { port: null, state: "idle", message: "The main device is not connected to the amp." },
 			};
 		}
 		const message =
 			link.kind === "lost" || link.kind === "failed"
 				? link.message
 				: link.kind === "reconnecting"
-					? "Reconnecting to the computer…"
-					: "Connecting to the computer…";
+					? "Reconnecting to the main device…"
+					: "Connecting to the main device…";
 		return {
 			...host,
 			info: null,
@@ -228,7 +228,7 @@ export class RemoteDevice implements DeviceApi {
 	#call<T>(m: string, a: unknown[], progress?: (done: number) => void): Promise<T> {
 		const wire = this.#wire;
 		if (this.#link.kind !== "open" || !wire)
-			return Promise.reject(new Error("Not connected to the computer."));
+			return Promise.reject(new Error("Not connected to the main device."));
 		const id = this.#next++;
 		return new Promise<T>((resolve, reject) => {
 			this.#calls.set(id, {
@@ -257,7 +257,7 @@ export class RemoteDevice implements DeviceApi {
 		this.#pc?.close();
 		this.#pc = null;
 		for (const pending of this.#calls.values())
-			pending.reject(new Error("Lost the connection to the computer."));
+			pending.reject(new Error("Lost the connection to the main device."));
 		this.#calls.clear();
 	}
 
@@ -268,7 +268,7 @@ export class RemoteDevice implements DeviceApi {
 		if (!code) {
 			this.#setLink({
 				kind: "failed",
-				message: "Get a new code from the computer, then pair again.",
+				message: "Get a new code from the main device, then connect again.",
 				retry: false,
 			});
 			return;
@@ -276,7 +276,7 @@ export class RemoteDevice implements DeviceApi {
 		if (typeof RTCPeerConnection === "undefined") {
 			this.#setLink({
 				kind: "failed",
-				message: "This browser cannot pair: it has no WebRTC. Open the link in Safari, Chrome or Firefox.",
+				message: "This browser cannot be a remote: it has no WebRTC. Open the link in a modern browser.",
 				retry: false,
 			});
 			return;
@@ -311,7 +311,7 @@ export class RemoteDevice implements DeviceApi {
 				this.#code = "";
 				throw new JoinError(
 					rejoin
-						? "The computer stopped waiting for this phone. Its Cata tab is closed, or it unpaired."
+						? "The main device stopped waiting for this remote. Its Cata tab is closed, or it stopped the remote."
 						: "This code has expired or was already used.",
 					false,
 				);
@@ -323,16 +323,15 @@ export class RemoteDevice implements DeviceApi {
 			if (res.status === 429) {
 				throw new JoinError("Too many wrong codes. Wait 10 minutes, or scan the code.", false);
 			}
-			if (res.status === 0)
-				throw new JoinError("Cannot reach the pairing server. Is the phone online?", true);
-			if (res.status !== 204) throw new JoinError("The pairing server did not reply.", true);
+			if (res.status === 0) throw new JoinError("Cannot reach the server. Is this device online?", true);
+			if (res.status !== 204) throw new JoinError("The server did not reply.", true);
 			this.#setLink(rejoin ? { kind: "reconnecting" } : { kind: "connecting" });
 
 			const reply = await signal(`/pair/${code}/answer`, { wait: () => this.#pc === pc });
 			if (this.#pc !== pc) return;
 			if (reply.status !== 200) {
 				this.#code = "";
-				throw new JoinError("The computer stopped pairing before this phone connected.", false);
+				throw new JoinError("The main device stopped before this remote connected.", false);
 			}
 			this.#setLink({ kind: "connecting" });
 			await pc.setRemoteDescription({ type: "answer", sdp: String(reply.body?.message) });
@@ -343,7 +342,7 @@ export class RemoteDevice implements DeviceApi {
 			channel.onclose = () => {
 				if (this.#wire !== wire) return;
 				this.#close();
-				this.#setLink({ kind: "lost", message: "Lost the connection to the computer." });
+				this.#setLink({ kind: "lost", message: "Lost the connection to the main device." });
 				// Try to get back in at once; the computer keeps the door open while its tab is open.
 				if (remembered()) void this.#join();
 			};
@@ -352,7 +351,7 @@ export class RemoteDevice implements DeviceApi {
 			if (location.hash) history.replaceState(null, "", location.pathname + location.search);
 			this.#setLink({ kind: "open" });
 			if (rejoin) celebrate("Reconnected", "", true);
-			else celebrate("Paired", "This phone is now the computer's remote.");
+			else celebrate("Remote connected", "This device now controls the amp on the main device.");
 		} catch (error) {
 			if (this.#pc !== pc) return;
 			this.#close();
@@ -389,7 +388,7 @@ export class RemoteDevice implements DeviceApi {
 			case "bye":
 				this.#close();
 				remember(null);
-				this.#setLink({ kind: "failed", message: "The computer ended the pairing.", retry: false });
+				this.#setLink({ kind: "failed", message: "The main device stopped the remote.", retry: false });
 				break;
 		}
 	}

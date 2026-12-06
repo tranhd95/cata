@@ -28,6 +28,13 @@ This file records the important changes to Cata. The format follows
 - The server answers 404 for an address that is not a file. Before, it sent the page for each address,
   also for `/robots.txt`. The page has only one address, `/`.
 - The server sends `.txt` files as text and `.xml` files as XML. Before, it sent them as binary data.
+- "Pair a phone" is now **Remote control**, with a new icon. Any second device can be a remote, not
+  only a phone. The device with the amp is the main device. On the start screen, "Pair with a
+  computer" is now **Use as a remote**, and its button is **Join**. "Unpair" is now **Stop remote**.
+- The documents tell which browsers can be the main device (Web MIDI) and which can be a remote
+  (WebRTC). Chrome on Android is tested as the main device.
+- The user guide tells that drafts and the library are not shared between the main device and the
+  remote, and to save and discard only on the main device.
 
 ## [0.1.1] - 2026-12-05
 
