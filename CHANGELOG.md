@@ -12,11 +12,19 @@ This file records the important changes to Cata. The format follows
   Catalyst 60 with firmware 2, so Cata should work with them. They are not tested, so the page shows
   **Not tested** and a warning.
 - Preset and set files that you save from a Catalyst 100 or 200 are for that model.
+- `/version.json` tells which build a server has, for example `{ "version": "0.1.1-3-gf10fb01" }`.
+- The build argument `APP_VERSION` gives the version to a Docker build, which has no git data.
+- `pnpm release x.y.z` updates CHANGELOG.md and the version, commits and makes the tag. It does not
+  push.
 
 ### Changed
 
 - The welcome dialog and the documents tell which amps Cata supports: firmware 2.02, tested on the
   Catalyst 60.
+- The welcome dialog shows the exact build, for example 0.1.1-3-gf10fb01. Before, all builds between
+  two releases showed the same version.
+- The version is only in the root `package.json` and in the release tag. The packages `core` and `web`
+  have no version.
 
 ## [0.1.1] - 2026-12-05
 

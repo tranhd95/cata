@@ -1,6 +1,8 @@
 # Cata in one small image: the built page and the pairing server (web/server/serve.ts).
-#   docker build -t cata .
+#   docker build --build-arg APP_VERSION="$(git describe --tags --always --dirty)" -t cata .
 #   docker run -p 8080:8080 cata
+# APP_VERSION is the version that the page shows and /version.json gives. The build has no .git folder
+# (.dockerignore), so it cannot ask git. Without APP_VERSION, it is the version in the root package.json.
 # Browsers give Web MIDI only to HTTPS sites (and localhost): put a proxy with HTTPS in front of it.
 # docs/hosting.md has a recipe with Caddy.
 
@@ -15,7 +17,8 @@ COPY web/package.json web/
 RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY core core
 COPY web web
-RUN pnpm build
+ARG APP_VERSION=
+RUN APP_VERSION="$APP_VERSION" pnpm build
 
 # The server uses no packages, so the image needs only Node and the built files.
 FROM node:22-alpine
