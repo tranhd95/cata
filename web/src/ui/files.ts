@@ -195,7 +195,7 @@ export function exportAll(): void {
 	ask({
 		title: "Export all 12 presets",
 		lines: [
-			"The amp loads each preset in turn to read it. This takes about 30 seconds and you will hear the sound switch.",
+			"The amp loads each preset, one after the other, to read it. This takes approximately 6 seconds, and you hear each preset.",
 			"!Unsaved edits in Manual mode are lost. Edited preset drafts are restored once export finishes.",
 		],
 		action: "Export all",

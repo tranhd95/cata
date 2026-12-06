@@ -99,6 +99,6 @@ The tools are TypeScript (strict), Biome and Vitest. For the tests, read
   connect while Catalyst Edit is connected, Catalyst Edit loses its connection. Two programs at the
   same time give wrong values. Disconnect one program before you connect the other.
 - **The amp must load a preset to read it.** `Amp.exportSet` makes each preset the current sound and
-  reads it. This takes approximately 1.4 seconds for each preset, and you hear each preset.
+  reads it. This takes approximately 0.5 seconds for each preset, and you hear each preset.
 - **Some units are different from Catalyst Edit.** The delay time is in milliseconds, where Catalyst
   Edit shows seconds. Some settings stay in percent.

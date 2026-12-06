@@ -147,8 +147,8 @@ Catalyst Edit can open the files that Cata saves, and Cata can open the files th
 - To replace all twelve presets with the presets from a set file, click **Import all…**. Cata shows
   the presets in the file before it writes them.
 
-To save a set, Cata must load each preset on the amp and read it. This takes approximately 1.4 seconds
-for each preset. You hear each preset while Cata reads it.
+To save a set, Cata must load each preset on the amp and read it. This takes approximately 6 seconds
+for the 12 presets. You hear each preset while Cata reads it.
 
 ### Save to Google Drive, Dropbox or a different app
 
