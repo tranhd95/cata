@@ -63,7 +63,7 @@ function AmpRow(props: { name: string; info: AmpInfo | null | undefined }) {
 						? "No answer. Is Catalyst Edit open?"
 						: info.model
 							? `Firmware ${info.firmware ?? "unknown"}`
-							: `Not a ${TESTED.model}?`}
+							: "Unknown model"}
 			</span>
 			{info?.tested && <span class="tag ok">Tested</span>}
 			{info && !info.tested && <span class="tag warn">Not tested</span>}

@@ -100,12 +100,19 @@ export function crc32(bytes: Uint8Array): number {
 	return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** Write a set file from twelve presets. `modified` is the file's date, in seconds. */
-export async function writeSet(set: PresetSet, modified = Math.floor(Date.now() / 1000)): Promise<string> {
+/**
+ * Write a set file from twelve presets. `modified` is the file's date, in seconds. `device` is the model
+ * the file is for (0x250001 = Catalyst 60, the default).
+ */
+export async function writeSet(
+	set: PresetSet,
+	modified = Math.floor(Date.now() / 1000),
+	device: number = catalyst60.file.device,
+): Promise<string> {
 	if (set.presets.length !== SET_SIZE) {
 		throw new PresetError(`A set holds ${SET_SIZE} presets; ${set.presets.length} were given.`);
 	}
-	const { device, deviceVersion } = catalyst60.file;
+	const { deviceVersion } = catalyst60.file;
 	const inner = new TextEncoder().encode(
 		`${dumps({
 			meta: { name: set.name },

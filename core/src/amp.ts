@@ -2,6 +2,7 @@
 
 import type { Sound } from "./bank.js";
 import { canonicalTone, controlChangeBytes, type Tone, toneToControlChanges } from "./cc.js";
+import { FAMILY, MODELS } from "./codec.js";
 import { ValueType } from "./commands.js";
 import { catalyst60 } from "./data/catalyst60.js";
 import {
@@ -31,7 +32,12 @@ const sleep = (ms: number) => new Promise<void>((resolve) => void setTimeout(res
 
 /** What the amp says it is, and whether that is what this library's tables were made for. */
 export interface AmpInfo {
-	/** True if the amp answered as the model the tables describe. */
+	/** The model the amp says it is, e.g. "Catalyst 100"; null if it did not say, or is not a Catalyst. */
+	name: string | null;
+	/**
+	 * True if the amp answered as a Catalyst 60, 100 or 200. They have the same MIDI table for firmware 2,
+	 * so the tables should fit all three; only the Catalyst 60 is tested.
+	 */
 	model: boolean;
 	/** Firmware as text, e.g. "2.02"; null if the amp did not say. */
 	firmware: string | null;
@@ -71,11 +77,13 @@ function firmwareText(version: number): string {
 async function introduce(session: Session): Promise<AmpInfo> {
 	await session.hello();
 	const version = await session.firmware();
-	const model = deviceOf(await session.identify()) === catalyst60.file.device;
+	const device = deviceOf(await session.identify());
+	const name = device !== null && device >>> 16 === FAMILY ? (MODELS[device & 0xffff] ?? null) : null;
 	return {
-		model,
+		name,
+		model: name !== null,
 		firmware: version === null ? null : firmwareText(version),
-		tested: model && version === catalyst60.file.deviceVersion,
+		tested: device === catalyst60.file.device && version === catalyst60.file.deviceVersion,
 	};
 }
 
@@ -400,7 +408,7 @@ export class Amp {
 		return this.#exclusive(async () => {
 			await this.#refresh();
 			const title = name ?? this.presetName ?? "";
-			return { name: title, text: presetFromValues(this.raw, title) };
+			return { name: title, text: presetFromValues(this.raw, title, undefined, this.#device()) };
 		});
 	}
 
@@ -495,8 +503,13 @@ export class Amp {
 			} finally {
 				await this.#recall(before ?? 0);
 			}
-			return writeSet(set);
+			return writeSet(set, undefined, this.#device());
 		});
+	}
+
+	/** The device number for files: the model of this amp, so that Catalyst Edit for that model takes them. */
+	#device(): number {
+		return (FAMILY << 16) | this.session.member;
 	}
 
 	/**

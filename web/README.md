@@ -8,7 +8,7 @@ For the functions of the page, read the [user guide](../docs/user-guide.md).
 
 > [!IMPORTANT]
 > Not affiliated with, endorsed by or supported by Line 6 or Yamaha Guitar Group. Tested only on a
-> Catalyst 60 with firmware 2.02.
+> Catalyst 60 with firmware 2.02. The Catalyst 100 and 200 should work, but they are not tested.
 
 ## Scripts
 

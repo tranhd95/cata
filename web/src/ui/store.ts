@@ -562,9 +562,16 @@ export function untested(snap: Snapshot): string | null {
 	const info = snap.info;
 	if (!info || info.tested) return null;
 	const tested = `${TESTED.model} with firmware ${TESTED.firmware}`;
+	const firmware = info.firmware ?? "of an unknown version";
 	if (!info.model)
-		return `This amp did not say it is a ${TESTED.model}. Cata was tested only on a ${tested}.`;
-	return `This amp has firmware ${info.firmware ?? "of an unknown version"}. Cata was tested only on a ${tested}.`;
+		return `This amp did not say it is a Catalyst 60, 100 or 200. Cata was tested only on a ${tested}.`;
+	if (info.name !== TESTED.model) {
+		// The Catalyst 100 and 200 have the same MIDI table as the 60, so the tables should fit them.
+		return info.firmware === TESTED.firmware
+			? `This is a ${info.name}. Cata was tested only on a ${tested}. The ${info.name} has the same MIDI table, so Cata should work.`
+			: `This is a ${info.name} with firmware ${firmware}. Cata was tested only on a ${tested}.`;
+	}
+	return `This amp has firmware ${firmware}. Cata was tested only on a ${tested}.`;
 }
 
 // The amps plugged in, kept up to date, so that the start sheet can name each one and say what firmware
@@ -577,7 +584,7 @@ function askAmps(amps: FoundAmp[] | null): void {
 	if (demo) {
 		// The demo connects at once (main.tsx). Asking at the same time would mix the two conversations,
 		// and the simulated amp always says the same: the tested model and firmware.
-		const info: AmpInfo = { model: true, firmware: TESTED.firmware, tested: true };
+		const info: AmpInfo = { name: TESTED.model, model: true, firmware: TESTED.firmware, tested: true };
 		update({ ampInfo: Object.fromEntries(amps.map((amp) => [amp.id, info])) });
 		return;
 	}

@@ -27,7 +27,7 @@ export {
 	type Tone,
 	toneToControlChanges,
 } from "./cc.js";
-export { frame, HEADER, IDENTITY_REQUEST, isFrame, pack, unpack } from "./codec.js";
+export { FAMILY, frame, HEADER, IDENTITY_REQUEST, isFrame, MODELS, memberOf, pack, unpack } from "./codec.js";
 export {
 	type Channel,
 	chunks,

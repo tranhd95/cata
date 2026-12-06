@@ -95,7 +95,8 @@ export function Welcome() {
 								<b>
 									Tested only on a {TESTED.model} with firmware {TESTED.firmware}.
 								</b>{" "}
-								On other amps or firmware, some values can be wrong. The app warns you when this applies.
+								The Catalyst 100 and 200 should work too, but nobody has tested them. With other firmware,
+								some values can be wrong. The app warns you when this applies.
 							</span>
 						</li>
 						<li>

@@ -1,6 +1,6 @@
 // One open conversation with the amp over the editor protocol.
 
-import { frame, IDENTITY_REQUEST } from "./codec.js";
+import { frame, IDENTITY_REQUEST, memberOf } from "./codec.js";
 import {
 	type Channel,
 	chunks,
@@ -51,6 +51,11 @@ export class Session {
 	#onSysex: ((message: Uint8Array) => void) | null = null;
 	/** The amp's answer to the identity request, as received. Null until `hello` has succeeded. */
 	identity: Uint8Array | null = null;
+	/**
+	 * The model of the amp, from its answer to the identity request (codec.ts, MODELS): editor messages
+	 * carry it. 1 (Catalyst 60) until the amp has said otherwise.
+	 */
+	member = 1;
 	// Commands go out one at a time: a second set sent before the first is answered can stall the amp.
 	#queue: Promise<unknown> = Promise.resolve();
 
@@ -191,7 +196,7 @@ export class Session {
 	}
 
 	async #send(channel: Channel, data: Uint8Array): Promise<void> {
-		await this.#transport.send(frame(channel, this.#counters[channel], data));
+		await this.#transport.send(frame(channel, this.#counters[channel], data, this.member));
 		this.#counters[channel] = (this.#counters[channel] + 1) & 0x7f;
 	}
 
@@ -200,6 +205,8 @@ export class Session {
 			// The amp answers the identity request twice: a standard MIDI identity reply, and one of its
 			// own. They can come in either order; the standard one says which device this is.
 			if (message[1] === 0x7e && message[3] === 0x06 && message[4] === 0x02) this.identity = message;
+			// Both answers say the model; the first one is enough to address the editor messages.
+			this.member = memberOf(message) ?? this.member;
 			this.#onSysex?.(message);
 		}
 		const incoming = parseIncoming(message);

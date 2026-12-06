@@ -29,8 +29,9 @@ export const SIM_AMP: FoundAmp = { id: SIM_ID, name: "Catalyst 60 (simulated)" }
 const FIRMWARE = 0x02020000; // 2.02, the tested version
 const REPLY_MS = 4;
 const MODEL_MS = 60; // the amp takes a moment to load a model
-/** MIDI identity reply: maker 00 01 0C, family 0x25, member 1 (Catalyst 60), version 2.02. */
-const IDENTITY_REPLY = Uint8Array.of(0xf0, 0x7e, 0, 6, 2, 0, 1, 0x0c, 0x25, 0, 1, 0, 0, 0, 2, 2, 0xf7);
+/** MIDI identity reply: maker 00 01 0C, family 0x25, member (1 = Catalyst 60), version 2.02. */
+const identityReply = (member: number) =>
+	Uint8Array.of(0xf0, 0x7e, 0, 6, 2, 0, 1, 0x0c, 0x25, 0, member, 0, 0, 0, 2, 2, 0xf7);
 
 type Values = Map<number, number>;
 
@@ -189,6 +190,11 @@ class SimulatedAmp {
 	current = memory?.current ?? 1;
 	currentName: string | null = memory?.name ?? null;
 	plugged = true;
+	/**
+	 * The model it answers as: 1 = Catalyst 60, 2 = 100, 3 = 200 (cata-core MODELS). Like the real amp, it
+	 * ignores editor messages for another model. Tests set it to try the other models.
+	 */
+	member = 1;
 	#keeping: ReturnType<typeof setTimeout> | null = null;
 	#listeners = new Set<(message: Uint8Array) => void>();
 	#unplugged = new Set<() => void>();
@@ -209,11 +215,12 @@ class SimulatedAmp {
 	}
 
 	#answer(channel: number, payload: Uint8Array, delay?: number): true {
-		return this.#emit(frame(channel, 0, join(u32(1, payload.length), payload)), delay);
+		return this.#emit(frame(channel, 0, join(u32(1, payload.length), payload), this.member), delay);
 	}
 
 	#run(channel: number, command: number, data: Uint8Array): true {
-		if (channel === 0 && command === 1) return this.#emit(frame(0, 0, join(u32(1, 4), u32(FIRMWARE))));
+		if (channel === 0 && command === 1)
+			return this.#emit(frame(0, 0, join(u32(1, 4), u32(FIRMWARE)), this.member));
 		if (channel === 0 && command === 11) return this.#answer(0, u32(0, 2, this.get(read(data, 0))));
 		if (channel === 0 && command === 12) {
 			const id = read(data, 0);
@@ -284,7 +291,7 @@ class SimulatedAmp {
 		this.values.set(entry.editor.id, stored);
 		this.#changed();
 		this.#emit(
-			frame(0, 0, join(u32(5, 12), u32(entry.editor.id, 2, stored))),
+			frame(0, 0, join(u32(5, 12), u32(entry.editor.id, 2, stored)), this.member),
 			MODEL_IDS.has(entry.editor.id) ? MODEL_MS : REPLY_MS,
 		);
 		this.#loadedModel(entry.editor.id, stored);
@@ -299,7 +306,7 @@ class SimulatedAmp {
 		for (const setting of catalyst60.effects[index]?.settings ?? []) {
 			const value = fallback(setting.id);
 			this.values.set(setting.id, value);
-			this.#emit(frame(0, 0, join(u32(5, 12), u32(setting.id, 2, value))), MODEL_MS + 5);
+			this.#emit(frame(0, 0, join(u32(5, 12), u32(setting.id, 2, value)), this.member), MODEL_MS + 5);
 		}
 	}
 
@@ -316,9 +323,10 @@ class SimulatedAmp {
 				return;
 			}
 			if (!isFrame(message)) {
-				if (message[1] === 0x7e) this.#emit(IDENTITY_REPLY);
+				if (message[1] === 0x7e) this.#emit(identityReply(this.member));
 				return;
 			}
+			if (message[5] !== this.member) return; // an editor message for another model
 			const channel = message[7] ?? 0;
 			const data = unpack(message);
 			if (this.#pending) {
@@ -345,7 +353,7 @@ class SimulatedAmp {
 		this.panel.set(param.editor.id, stored);
 		this.values.set(param.editor.id, stored);
 		this.#changed();
-		this.#emit(frame(0, 0, join(u32(5, 12), u32(param.editor.id, 2, stored))));
+		this.#emit(frame(0, 0, join(u32(5, 12), u32(param.editor.id, 2, stored)), this.member));
 	}
 
 	/** Keep the current sound soon: a knob that turns sends many changes, and one write is enough. */

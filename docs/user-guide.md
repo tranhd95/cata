@@ -1,6 +1,6 @@
 # User guide
 
-This guide tells you how to use Cata with a Line 6 Catalyst 60.
+This guide tells you how to use Cata with a Line 6 Catalyst 60, 100 or 200.
 
 - [Before you start](#before-you-start)
 - [Try the demo amp](#try-the-demo-amp)
@@ -18,8 +18,9 @@ This guide tells you how to use Cata with a Line 6 Catalyst 60.
 
 You need:
 
-- A Catalyst 60 with firmware 2.02. Cata can operate with a different model or firmware, but it is not
-  tested on them.
+- A Catalyst 60, 100 or 200 with firmware 2.02. Cata is tested only on a Catalyst 60. The Catalyst
+  100 and 200 have the same MIDI table, so Cata should work with them, but nobody has tested it. With
+  a different firmware, Cata can show or send wrong values.
 - A USB cable.
 - A computer with Chrome or Edge. This computer connects to the amp with the USB cable.
 - Optional: a phone or tablet to use as a [paired remote](#use-a-phone-as-a-remote). iPhone and iPad
@@ -63,7 +64,9 @@ with a real amp.
 Cata reads all the values from the amp. Then it shows the current preset.
 
 The start screen shows the model and the firmware of the amp. If it shows **Not tested**, the amp is
-different from the amp that Cata is tested on. Cata can then show or send wrong values.
+different from the amp that Cata is tested on: a Catalyst 100 or 200, or a different firmware. The
+page then shows a warning. Cata can then show or send wrong values. Make a copy of your presets before
+you save (see [Files](#files)).
 
 To stop the connection, click **Disconnect** in the header. Then you can open Catalyst Edit.
 
@@ -172,7 +175,8 @@ a different site that uses HTTPS. Then Cata opens in its own window, with its ow
 
 ## Limits
 
-- Cata is tested only on a Catalyst 60 with firmware 2.02.
+- Cata is tested only on a Catalyst 60 with firmware 2.02. The Catalyst 100 and 200 should work, but
+  they are not tested.
 - The amp serves one editor at a time.
 - The amp must load a preset to read it. Thus you hear each preset when Cata saves a set.
 - Some units are different from Catalyst Edit. The delay time is in milliseconds, where Catalyst Edit

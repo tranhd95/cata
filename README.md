@@ -12,7 +12,8 @@ select “Add to Home Screen”. Cata then opens like a real app, icon and all.
 
 > [!IMPORTANT]
 > Cata is not affiliated with, endorsed by or supported by Line 6 or Yamaha Guitar Group. Cata is
-> tested only on a Catalyst 60 with firmware 2.02. Use it at your own risk.
+> tested only on a Catalyst 60 with firmware 2.02. The Catalyst 100 and 200 should work too, but they
+> are not tested (see [Supported amps](#supported-amps)). Use it at your own risk.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/desktop-dark.png">
@@ -53,6 +54,25 @@ You can use Cata in two modes:
 **iPhone and iPad are supported in paired mode.** Connect the amp to a computer with Chrome or Edge.
 Then pair the iPhone or iPad with that computer. iPhone, iPad and Safari cannot connect to the amp
 directly, because they have no Web MIDI.
+
+## Supported amps
+
+Cata supports firmware 2.02. If your amp has an earlier firmware, update it as Line 6 tells you.
+
+| Amp                          | Firmware 2.02     |
+| ---------------------------- | ----------------- |
+| Catalyst 60                  | ✅ Tested         |
+| Catalyst 100, Catalyst 200   | ❔ Should work    |
+| Catalyst CX 60, 100 and 200  | ❔ Should work    |
+| All models, other firmware   | ⚠️ Not supported |
+
+**Why should the other models work?** With firmware 2, the Catalyst 60, 100 and 200 have the same MIDI
+table (see the Catalyst CX Pilot's Guide). The models are different in power, speakers and connections,
+not in the amp and effect controls. But nobody has tested Cata on a Catalyst 100 or 200. Thus Cata
+shows **Not tested** and a warning when you connect one. Make a copy of your presets before you save.
+
+**Do you have a Catalyst 100 or 200?** Please tell us if Cata works. Open an
+[issue](https://github.com/tranhd95/cata/issues) with the model, the firmware and what you see.
 
 ## Quick start
 

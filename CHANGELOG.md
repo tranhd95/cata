@@ -6,6 +6,18 @@ This file records the important changes to Cata. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Cata connects to a Catalyst 100 or 200 as that model. These models have the same MIDI table as the
+  Catalyst 60 with firmware 2, so Cata should work with them. They are not tested, so the page shows
+  **Not tested** and a warning.
+- Preset and set files that you save from a Catalyst 100 or 200 are for that model.
+
+### Changed
+
+- The welcome dialog and the documents tell which amps Cata supports: firmware 2.02, tested on the
+  Catalyst 60.
+
 ## [0.1.1] - 2026-12-05
 
 ### Changed
