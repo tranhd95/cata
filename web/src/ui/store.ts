@@ -66,6 +66,8 @@ export interface AskState {
 		ends?: boolean;
 		run: (progress: (done: number) => void) => Promise<void>;
 	};
+	/** A checkbox above the buttons, such as "Don't ask again". `set` runs at each change. */
+	option?: { label: string; checked: boolean; set: (checked: boolean) => void };
 	/** Which of the two is running. */
 	step?: "first" | "action";
 	/** The verb shown with the count while it runs, as in "Reading 3 of 12…". */

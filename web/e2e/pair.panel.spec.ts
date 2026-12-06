@@ -249,3 +249,38 @@ test("the main device keeps the drafts: a save or a discard on the remote shows 
 	await expect(gain(computer)).toHaveAttribute("aria-valuetext", "30 %");
 	await expect(gain(remote)).toHaveAttribute("aria-valuetext", "30 %");
 });
+
+test("the remote offers to sync the libraries when it connects, and Sync makes them the same", async ({
+	page,
+	browser,
+}) => {
+	test.setTimeout(90_000);
+	const computer = page;
+	await computer.goto("/?sim");
+	await computer.getByRole("button", { name: "Connect to Catalyst 60 (simulated)" }).click();
+	await expect(computer.locator("#status")).toContainText("Connected");
+	await computer.getByRole("button", { name: "Settings of preset 1A" }).click();
+	await computer.getByRole("button", { name: "Copy to library" }).click();
+	await expect(computer.locator("#library .pmain")).toHaveText(["Clean Sparkle"]);
+	await computer.keyboard.press("Escape");
+
+	await computer.locator("#pair").click();
+	const qr = computer.locator(".pairwait .qr");
+	await expect(qr).toHaveAttribute("data-link", /#pair=[0-9a-f]{32}$/);
+	const context = await browser.newContext({ baseURL: "http://localhost:5173", storageState: WELCOMED });
+	phones.push(context);
+	const remote = await context.newPage();
+	await remote.goto((await qr.getAttribute("data-link")) ?? "");
+
+	const question = remote.getByRole("dialog", { name: "Sync the libraries?" });
+	await expect(question).toContainText("1 preset from the main device comes to this device.", {
+		timeout: 20_000,
+	});
+	await expect(question.getByLabel("Don't ask again")).not.toBeChecked();
+	await question.getByRole("button", { name: "Sync" }).click();
+	await expect(remote.locator("#library .pmain")).toHaveText(["Clean Sparkle"]);
+	await expect(computer.locator("#library .pmain")).toHaveText(["Clean Sparkle"]);
+
+	await remote.getByRole("button", { name: "Sync with the main device" }).click();
+	await expect(remote.locator(".toast")).toContainText("The two libraries have the same presets.");
+});

@@ -193,7 +193,9 @@ async function answerCall(to: Wire, message: Message): Promise<void> {
 	const call = CALLS[String(message.m)];
 	const name = String(message.m);
 	try {
-		if (!device.connected) throw new Error("The main device is not connected to the amp.");
+		// The libraries can sync without the amp.
+		if (!device.connected && !name.startsWith("presets.library"))
+			throw new Error("The main device is not connected to the amp.");
 		const args = Array.isArray(message.a) ? message.a : [];
 		const progress = (done: number) => to.send({ t: "progress", id, done });
 		let value: unknown;

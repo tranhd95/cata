@@ -2,7 +2,7 @@
 // something that cannot be taken back. One is open at a time, with focus trapped inside.
 
 import { PRESET_SLOTS } from "cata-core";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { withoutSlot } from "./files.ts";
 import { useDialogFocus } from "./focus.ts";
 import { PresetMenu } from "./PresetMenu.tsx";
@@ -131,6 +131,24 @@ function SaveSheet({ dialog, close }: { dialog: SaveState; close: () => void }) 
 	);
 }
 
+function AskOption({ option }: { option: NonNullable<AskState["option"]> }) {
+	const [checked, setChecked] = useState(option.checked);
+	return (
+		<label class="check askoption">
+			<input
+				type="checkbox"
+				checked={checked}
+				onChange={(event) => {
+					const on = (event.currentTarget as HTMLInputElement).checked;
+					setChecked(on);
+					option.set(on);
+				}}
+			/>
+			<span>{option.label}</span>
+		</label>
+	);
+}
+
 function AskSheet({ question, close }: { question: AskState; close: () => void }) {
 	const sheet = useRef<HTMLDivElement>(null);
 	useDialogFocus(sheet, true);
@@ -178,6 +196,7 @@ function AskSheet({ question, close }: { question: AskState; close: () => void }
 						</div>
 					),
 				)}
+				{question.option && <AskOption option={question.option} />}
 				<div class="actions">
 					{question.first && (
 						<button class="btn" type="button" disabled={question.busy} onClick={() => confirmAsk("first")}>

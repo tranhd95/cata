@@ -8,6 +8,10 @@ This file records the important changes to Cata. The format follows
 
 ### Added
 
+- **Sync** of the libraries between the main device and a remote. When the remote connects and the two
+  libraries are different, it asks to sync them, with "Don't ask again". The button **Sync with the
+  main device** is under the library on the remote. Sync copies only what is missing on each side, and
+  deletes nothing.
 - Cata connects to a Catalyst 100 or 200 as that model. These models have the same MIDI table as the
   Catalyst 60 with firmware 2, so Cata should work with them. They are not tested, so the page shows
   **Not tested** and a warning.

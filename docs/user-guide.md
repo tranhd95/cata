@@ -181,8 +181,26 @@ other device.
   one task at a time: if it is busy, the other device waits.
 - **The library:** each device keeps its own library, in its own browser. The remote shows its own
   library, not the library of the main device. You can copy a preset from the remote's library into a
-  slot on the amp. To move presets from one library to the other, export them to a file on one
-  device, then import the file on the other device. See [Files](#files).
+  slot on the amp. To make the two libraries the same, use **Sync**.
+
+### Sync the libraries
+
+**Sync** makes the library of the remote and the library of the main device the same. Each device gets
+the presets that only the other device has.
+
+- When the remote connects and the two libraries are different, the remote asks if you want to sync
+  them. Select **Sync** or **Not now**. To stop the question, select **Don't ask again**.
+- To sync at a different time, on the remote, under the library, select **Sync with the main device**.
+
+Rules:
+
+- Two presets with the same settings are the same preset, also if their names are different. Sync
+  does not copy them.
+- If a different preset has the same name, the copy gets a number, for example “Blues Lead (2)”.
+  Nothing is replaced.
+- Sync copies only saved presets. A draft stays on its device.
+- Sync does not delete. If you delete a preset on one device, the next sync copies it back from the
+  other device. To remove a preset from both libraries, delete it on both devices.
 
 ## Install Cata as an app
 
@@ -203,7 +221,8 @@ a different site that uses HTTPS. Then Cata opens in its own window, with its ow
   shows seconds. Some settings stay in percent.
 - To connect to the amp directly, the browser must have Web MIDI. A browser without Web MIDI can
   control the amp only as a remote.
-- The library is not shared between the main device and the remote.
+- The library is not shared between the main device and the remote. Use **Sync** to make the two the
+  same.
 
 ## Problems and solutions
 

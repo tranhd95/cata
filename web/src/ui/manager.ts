@@ -674,6 +674,19 @@ const FOR_REMOTE: Record<string, Asked> = {
 	slotWritten: async (a) => slotWritten(slotIndex(a[0])),
 	exportAll: (_a, progress) => exportAllSlots(progress),
 	importAll: (a, progress) => importAllSlots(String(a[0]), progress),
+	libraryList: async () => savedLibrary(),
+	libraryAdd: async (a) => {
+		const sounds = (Array.isArray(a[0]) ? a[0] : []).map(checked);
+		const added = sounds.filter((sound) => addToLibrary(sound) !== null).length;
+		remember();
+		if (added)
+			toast(
+				added === 1
+					? "The remote added a preset to the library."
+					: `The remote added ${added} presets to the library.`,
+			);
+		return added;
+	},
 };
 
 /**
@@ -716,6 +729,47 @@ export function sharedPresets(): SharedPresets {
 						? { kind: "library", owner: "remote", id: remoteCurrent }
 						: null,
 	};
+}
+
+// ---- the libraries of the two devices ----------------------------------------------------------
+// Each device keeps its own library. Sync makes the two the same: each gets the presets that only the
+// other has. Two presets with the same settings are the same preset, whatever their names. Only what is
+// saved goes over; a draft stays where it is.
+
+/** The saved presets of this library. */
+const savedLibrary = (): Sound[] => getUi().library.flatMap((item) => item.entry.saved ?? []);
+
+/** The presets of `from` whose settings `to` does not have, each one time. */
+function notIn(from: readonly Sound[], to: readonly Sound[]): Sound[] {
+	const out: Sound[] = [];
+	for (const sound of from) {
+		const same = (other: Sound) => sameSound(settingsOnly(other), settingsOnly(sound));
+		if (!to.some(same) && !out.some(same)) out.push(sound);
+	}
+	return out;
+}
+
+/** On a remote: what a sync would do. `toHere` come to this library, `toMain` go to the main device. */
+export async function compareLibraries(): Promise<{ toHere: Sound[]; toMain: Sound[] }> {
+	if (!remote) throw new Error("Not a remote.");
+	const { value } = await remote.presets<unknown[]>("libraryList", []);
+	const theirs = (Array.isArray(value) ? value : []).map(checked);
+	const mine = savedLibrary();
+	return { toHere: notIn(theirs, mine), toMain: notIn(mine, theirs) };
+}
+
+/**
+ * On a remote: make the two libraries the same. A preset whose name is taken by a different preset gets
+ * a number, as in "Night Drive (2)". Returns how many presets each side got.
+ */
+export async function syncLibraries(): Promise<{ here: number; there: number }> {
+	if (!remote) throw new Error("Not a remote.");
+	const { toHere, toMain } = await compareLibraries();
+	let there = 0;
+	if (toMain.length) there = Number((await remote.presets<number>("libraryAdd", [toMain])).value) || 0;
+	const here = toHere.filter((sound) => addToLibrary(sound) !== null).length;
+	remember();
+	return { here, there };
 }
 
 /** On a remote: take over the twelve presets as the main device has them. */

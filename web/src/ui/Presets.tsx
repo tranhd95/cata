@@ -3,6 +3,7 @@
 
 import { type Entry, isEdited, PRESET_SLOTS, shownSound } from "cata-core";
 import { useRef } from "preact/hooks";
+import { remote } from "../device.ts";
 import { soundChanges } from "./describe.ts";
 import { exportAll, exportLibrary, exportSound, importAll, importToLibrary, withoutSlot } from "./files.ts";
 import { Icon } from "./Icon.tsx";
@@ -19,6 +20,7 @@ import {
 	swap,
 } from "./manager.ts";
 import { ask, type Change, cycleTheme, getUi, isNarrow, recall, setSide, update, useUi } from "./store.ts";
+import { offerSync } from "./sync.ts";
 import { showWelcome } from "./Welcome.tsx";
 
 const DRAG_TYPE = "application/x-cata-preset";
@@ -325,6 +327,19 @@ export function Sidebar() {
 					Export library
 				</button>
 			</div>
+			{remote && (
+				<div class="filebtns">
+					<button
+						class="btn"
+						type="button"
+						disabled={remote.link.kind !== "open" || working !== null}
+						onClick={() => void offerSync()}
+					>
+						<Icon name="remote" size={15} />
+						<span>Sync with the main device</span>
+					</button>
+				</div>
+			)}
 			<p class="hint">Stored locally in this browser. Export the library for a permanent backup.</p>
 
 			<div class="ampbtns" data-needs-amp>
