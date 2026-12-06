@@ -149,16 +149,22 @@ CI does not run the amp tests.
 ## Real phones
 
 Emulated phones do not show all problems, mostly on iPhone. Before a release, do this checklist on a
-real iPhone and a real Android phone. Use the same Wi-Fi network as the connected computer.
+real iPhone and a real Android phone. Use the same Wi-Fi network as the main device.
 
 1. Start a remote with the QR code. Then start it again with the six digits. Use Chrome or Edge on
    the computer. On the phone, do this one time in its usual browser and one time in Firefox.
 2. Turn a knob on the phone. Make sure that the amp changes. Turn a knob on the amp. Make sure that
    the phone changes.
-3. Load a different preset, change it, and save it. Then change it and discard the change.
+3. Load a different preset, change it, and save it. Then change it and discard the change. Make sure
+   that the computer shows the same drafts as the phone.
 4. Turn the phone to landscape and back. Lock the phone for one minute, then unlock it. Make sure that
    the phone connects again, or tells you what to do.
-5. Make sure that no part of the page goes past the edge of the screen. Make sure that you can touch
+5. Put a different preset in the library of each device. Select **Sync with the main device**. Make
+   sure that both libraries then have both presets.
+6. Select **Export library** on the phone. Make sure that the share sheet opens, and save the file to
+   Google Drive or Files. On Android, the name ends in `.txt`. Add the file again with **Add from
+   file**.
+7. Make sure that no part of the page goes past the edge of the screen. Make sure that you can touch
    each button easily with a thumb.
-6. On the Android phone, connect the amp directly with a USB cable, in Chrome. Make sure that Cata
+8. On the Android phone, connect the amp directly with a USB cable, in Chrome. Make sure that Cata
    finds the amp and that a knob change reaches the amp.

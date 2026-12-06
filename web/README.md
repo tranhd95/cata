@@ -27,7 +27,7 @@ pnpm test:amp       # the page on a real amp. CAUTION: it writes presets. Read d
 
 - To use the demo amp, open <http://localhost:5173/?demo>. To connect to it from the start screen, open
   `?sim`. See [docs/testing.md](../docs/testing.md#the-simulated-amp).
-- To connect a real phone as a remote to the dev server, use `pnpm dev:pair`. The link in the QR code
+- To connect a real second device as a remote to the dev server, use `pnpm dev:pair`. The link in the QR code
   then contains the network address of this computer, not `localhost`.
 - To host the page, read [docs/hosting.md](../docs/hosting.md).
 
@@ -42,7 +42,7 @@ tools. Keep it so: use a function of the browser before you add a package.
 | -------------------- | ----------------------------------------------------------------------------------- |
 | `src/webmidi.ts`     | The `Transport` for `cata-core`: the MIDI ports of the amp in Web MIDI              |
 | `src/device.ts`      | The amp for the page: connect, set, save, files                                     |
-| `src/pair/`          | Pairing: the WebRTC link, the side of the computer, the remote amp of the phone     |
+| `src/pair/`          | Pairing: the WebRTC link, the main device's side, the remote amp of the remote      |
 | `src/qr.ts`          | QR codes for the pairing link                                                       |
 | `src/demo.ts`        | The demo (`?demo`) and the simulated amp for tests (`?sim`)                         |
 | `src/simAmp.ts`      | The simulated amp. A separate file of the build, loaded only in these modes         |
@@ -51,7 +51,8 @@ tools. Keep it so: use a function of the browser before you add a package.
 | `src/ui/storage.ts`  | The library and the drafts in the database of the browser (IndexedDB)               |
 | `src/ui/describe.ts` | Labels, ranges, units and explanations of each control                              |
 | `src/ui/tips.ts`     | The longer explanations of the controls                                             |
-| `src/ui/files.ts`    | Preset, set and library files                                                       |
+| `src/ui/files.ts`    | Preset, set and library files: download, or the share sheet on a phone or tablet    |
+| `src/ui/sync.ts`     | Sync of the libraries of the main device and the remote                             |
 | `src/ui/*.tsx`       | Components: knob, cards, signal chain, readout, presets, dialogs                    |
 | `server/signal.ts`   | The pairing messages                                                                |
 | `server/serve.ts`    | A small production server: `dist/` and `signal.ts`                                  |

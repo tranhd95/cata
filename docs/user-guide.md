@@ -53,9 +53,9 @@ with a real amp.
 ## Connect the amp
 
 1. Close Catalyst Edit.
-2. Connect the amp to the computer with a USB cable.
+2. Connect the amp to the main device with a USB cable.
 3. Make sure that the amp is on.
-4. Open Cata in Chrome or Edge.
+4. Open Cata in Chrome or Edge on a computer, or in Chrome on Android.
 5. On the start screen, click the amp.
 6. When the browser asks, allow MIDI.
 
@@ -115,9 +115,14 @@ drag a preset to a different position in the list.
 The library keeps presets in the browser, not on the amp. Use it for presets that you do not need on
 the amp now.
 
-- To keep a copy, drag a preset from the amp to the library.
+- To keep a copy, drag a preset from the amp to the library. Or open the menu of the preset and click
+  **Copy to library**.
 - To put a preset from the library on the amp, use **Put a copy in a slot**.
+- To add presets from a file, click **Add from file**. It accepts a preset file (`.catl6p`) and a
+  library file that Cata exported.
 - To save the library in a file, click **Export library**.
+- With a remote, each device has its own library. To make the two the same, see
+  [Sync the libraries](#sync-the-libraries).
 
 > [!CAUTION]
 > The browser can delete the library, for example when you clear the data of the site. Click
@@ -136,6 +141,8 @@ Catalyst Edit can open the files that Cata saves, and Cata can open the files th
 
 - To save one preset, open its menu and click **Export as file**.
 - To save all twelve presets, click **Export all**.
+- To replace all twelve presets with the presets from a set file, click **Import all…**. Cata shows
+  the presets in the file before it writes them.
 
 To save a set, Cata must load each preset on the amp and read it. This takes approximately 1.4 seconds
 for each preset. You hear each preset while Cata reads it.

@@ -11,23 +11,23 @@ web
 - **Primary**: Line 6 Catalyst 60 guitar amp owners of all skill levels — from beginners learning what amp voicings and effects do, to experienced players sculpting 12-preset setlists and tweaking tones live.
 - **Two equal operating scenes**:
   - **Desktop at home** (USB MIDI in Chrome/Edge, mixed room lighting): building tones, comparing effects, organizing 12 amp slots and a browser preset library, importing/exporting Catalyst Edit files.
-  - **Phone while playing or rehearsing** (paired over local Wi-Fi WebRTC with the desktop host, standing/sitting with guitar in hand, sometimes in dim rooms): fast one-handed EQ tweaks, toggling boost/effects, switching presets, and checking signal-chain status.
+  - **Phone (or tablet, or a second computer) as a remote while playing or rehearsing** (paired over local Wi-Fi WebRTC with the main device, standing/sitting with guitar in hand, sometimes in dim rooms): fast one-handed EQ tweaks, toggling boost/effects, switching presets, and checking signal-chain status.
 
 ## Product Purpose
 
-Cata is an unofficial, install-free browser editor and wireless phone remote for the Line 6 Catalyst 60 guitar amp (firmware 2.02). It exposes every amp and deep parameter in plain musical language, keeps unsaved edits as recoverable drafts with clear diffs before flashing hardware memory, and lets a phone on the same Wi-Fi control the entire rig without installing an app or creating an account.
+Cata is an unofficial, install-free browser editor and wireless remote for the Line 6 Catalyst 60 guitar amp (firmware 2.02). It exposes every amp and deep parameter in plain musical language, keeps unsaved edits as recoverable drafts with clear diffs before flashing hardware memory, and lets any second device with a browser on the same Wi-Fi (usually a phone) control the entire rig without installing an app or creating an account.
 
 Success means a guitarist can connect or pair in seconds, dial tones effortlessly on either desktop or phone without fighting the UI, understand what each control does musically, and commit presets to amp flash with full confidence.
 
 ## Positioning
 
-Unlike Line 6 Catalyst Edit (a desktop-only installable app with no phone remote and no multi-preset draft/diff workflow) and unlike skeuomorphic guitar VST3 plugins, Cata runs directly in the browser with zero install, pairs any phone as a full WebRTC remote, explains every control in musician-friendly plain English, and previews parameter diffs before writing to amp flash.
+Unlike Line 6 Catalyst Edit (a desktop-only installable app with no phone remote and no multi-preset draft/diff workflow) and unlike skeuomorphic guitar VST3 plugins, Cata runs directly in the browser with zero install, turns any second device with a modern browser into a full remote, explains every control in musician-friendly plain English, and previews parameter diffs before writing to amp flash.
 
 ## Operating Context
 
 - **Hardware connection**: One exclusive Web MIDI editor session at a time (must not overlap with Catalyst Edit or another Cata tab).
-- **Phone pairing**: Desktop hosts USB MIDI and generates a one-time 10-minute QR link + 6-digit code; phone connects directly over local-network WebRTC with automatic reconnection on tab reload.
-- **Workflows**: Live parameter tweaking (bidirectional sync with physical amp knobs), multi-preset drafting and slot swapping, browser IndexedDB library, single-preset (`.catl6p`) and full-12-preset backup (`.catl6a`) import/export.
+- **Remote (pairing)**: The main device (desktop Chrome/Edge or Android Chrome) hosts USB MIDI and generates a one-time 10-minute QR link + 6-digit code; the remote (any modern browser) connects directly over local-network WebRTC with automatic reconnection on tab reload. The main device owns the drafts of the 12 slots, so either device can save; each device keeps its own library, and **Sync** merges the two.
+- **Workflows**: Live parameter tweaking (bidirectional sync with physical amp knobs), multi-preset drafting and slot swapping, browser IndexedDB library, single-preset (`.catl6p`) and full-12-preset backup (`.catl6a`) import/export; on phones and tablets, exports go to the share sheet (Google Drive, Dropbox, Files) with no sign-in.
 - **Installability**: Progressive Web App installable to home screen over HTTPS.
 
 ## Capabilities and Constraints

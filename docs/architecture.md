@@ -18,14 +18,14 @@ flowchart LR
     amp["Catalyst 60"] <-->|USB MIDI| transport["Web MIDI transport<br/>web/src/webmidi.ts"]
     transport <--> core["cata-core<br/>Session, Amp"]
     core <--> page["Editor page<br/>web/src/ui"]
-    page <-->|WebRTC data channel| phone["Paired phone<br/>web/src/pair"]
+    page <-->|WebRTC data channel| remote["Remote<br/>web/src/pair"]
     page -.-|one offer, one answer| server["Pairing server<br/>web/server/signal.ts"]
-    phone -.-|one offer, one answer| server
+    remote -.-|one offer, one answer| server
 ```
 
-The computer has the USB connection to the amp. `cata-core` makes and reads the messages of the amp.
-The editor page shows the state of the amp and sends the changes of the user. A paired phone sends its
-requests to the page on the computer, and the computer sends them to the amp.
+The main device has the USB connection to the amp. `cata-core` makes and reads the messages of the
+amp. The editor page shows the state of the amp and sends the changes of the user. A remote sends its
+requests to the page on the main device, and the main device sends them to the amp.
 
 ## Packages
 
@@ -143,9 +143,10 @@ message, and the remote replies with an `answer` message (`askRemote` in `host.t
 
 | File                                                  | Contents                                                      |
 | ----------------------------------------------------- | ------------------------------------------------------------- |
-| [`web/src/pair/link.ts`](../web/src/pair/link.ts)     | The WebRTC connection and the data channel                    |
+| [`web/src/pair/link.ts`](../web/src/pair/link.ts)     | The WebRTC connection, the data channel and its messages      |
 | [`web/src/pair/host.ts`](../web/src/pair/host.ts)     | The main device: the code, the requests of the remote         |
 | [`web/src/pair/remote.ts`](../web/src/pair/remote.ts) | The remote: an amp that is on the main device                 |
+| [`web/src/ui/sync.ts`](../web/src/ui/sync.ts)         | Sync of the two libraries                                     |
 | [`web/server/signal.ts`](../web/server/signal.ts)     | The pairing server: one offer and one answer                  |
 
 This is the sequence:

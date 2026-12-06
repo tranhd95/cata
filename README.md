@@ -34,7 +34,8 @@ select “Add to Home Screen”. Cata then opens like a real app, icon and all.
 - **Share to the cloud.** On a phone, an export goes to Google Drive, Dropbox or a different app
   through the share sheet, with no sign-in in Cata.
 - **Remote.** Control the amp from any second device with a browser. Scan a QR code or type a
-  six-digit code. The remote gets the full page, and both devices stay in control.
+  six-digit code. The remote gets the full page, and both devices stay in control. **Sync** makes the
+  libraries of the two devices the same.
 - **Demo amp.** Try Cata without an amp, in all browsers, with a simulated Catalyst 60.
 - **Installable.** Install Cata as an app from a site that uses HTTPS.
 
@@ -108,7 +109,7 @@ To run your own copy, for example to change the code:
 
 | Document                             | Contents                                                          |
 | ------------------------------------ | ----------------------------------------------------------------- |
-| [User guide](docs/user-guide.md)     | Connect, edit, presets, files, remote, limits, problems           |
+| [User guide](docs/user-guide.md)     | Connect, edit, presets, library, files, remote, limits, problems  |
 | [Architecture](docs/architecture.md) | The packages, the transport, the amp's protocol, the remote       |
 | [Testing](docs/testing.md)           | Unit tests, the simulated amp, browser tests, tests on a real amp |
 | [Hosting](docs/hosting.md)           | Why to host Cata, and a recipe with Docker and Caddy              |

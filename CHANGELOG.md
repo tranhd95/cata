@@ -8,7 +8,7 @@ This file records the important changes to Cata. The format follows
 
 ### Added
 
-- On a phone or a tablet, an export opens the share sheet: Google Drive, Dropbox, Files, email or a
+- **Share.** On a phone or a tablet, an export opens the share sheet: Google Drive, Dropbox, Files, email or a
   different app, with no sign-in in Cata. On a computer, the file downloads, as before. Chrome shares
   only some types of file, so there the name gets `.txt` at the end. The imports accept `.txt` files.
 - **Sync** of the libraries between the main device and a remote. When the remote connects and the two
@@ -26,7 +26,6 @@ This file records the important changes to Cata. The format follows
 
 ### Changed
 
-- The six-digit remote code is large now (40 px). A style for the text near it made it small.
 - The welcome dialog and the documents tell which amps Cata supports: firmware 2.02, tested on the
   Catalyst 60.
 - The welcome dialog shows the exact build, for example 0.1.1-3-gf10fb01. Before, all builds between
@@ -45,6 +44,10 @@ This file records the important changes to Cata. The format follows
   same drafts, and you can save or discard on either device. Before, each device kept its own drafts:
   after a save on one device, the other device showed an old draft, and a discard there put the old
   sound back on the amp. Each device keeps its own library.
+
+### Fixed
+
+- The six-digit remote code is large now (40 px). A style for the text near it made it small.
 
 ## [0.1.1] - 2026-12-05
 
