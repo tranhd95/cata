@@ -1,0 +1,6 @@
+# LF in the repository and in each working copy, also on Windows with core.autocrlf=true. Biome wants
+# LF, and a checkout with CRLF makes `pnpm check` fail on files that did not change.
+* text=auto eol=lf
+
+# A copy of a file from the amp, kept byte for byte: no conversion.
+core/test/golden.json -text
