@@ -107,8 +107,8 @@ export function Readout() {
 				</span>
 				{shown && (
 					<span class="rbusy" aria-hidden="true">
-						<span class="rstate">{shown.verb}</span>
-						<span class="rcap">{shown.rest}</span>
+						<span class="rverb">{shown.verb}</span>
+						<span class="rwhat">{shown.rest}</span>
 					</span>
 				)}
 			</span>

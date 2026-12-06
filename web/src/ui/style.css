@@ -640,7 +640,8 @@ body.side-open .workspace {
 	min-width: 0;
 }
 
-.readout .rstate {
+.readout .rstate,
+.readout .rverb {
 	font-size: 13.5px;
 	font-weight: 700;
 	color: var(--ink);
@@ -655,7 +656,8 @@ body.side-open .workspace {
 	color: var(--change);
 }
 
-.readout .rcap {
+.readout .rcap,
+.readout .rwhat {
 	font-size: 12px;
 	font-weight: 600;
 	color: var(--muted);
@@ -3305,11 +3307,13 @@ body.offline .side [data-needs-amp] .btn {
 	}
 
 	.readout .rcap,
-	.readout .rtap {
+	.readout .rtap,
+	.readout .rwhat {
 		display: none;
 	}
 
-	.readout .rstate {
+	.readout .rstate,
+	.readout .rverb {
 		font-size: 12px;
 		max-width: 74px;
 		line-height: 1.15;
@@ -3732,7 +3736,7 @@ body.offline .side [data-needs-amp] .btn {
 	animation: busy-in 0.16s var(--ease) 0.15s both;
 }
 
-.readout .rbusy .rstate {
+.readout .rverb {
 	color: var(--accent);
 }
 
