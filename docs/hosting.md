@@ -10,15 +10,15 @@ The browser communicates with the amp directly, over USB. The server never touch
 or the library. It does only two things:
 
 - It sends the files of the page.
-- When you pair a phone, it passes two messages between the phone and the computer. After that, the two
-  devices communicate directly.
+- When you start a remote, it passes two messages between the remote and the main device. After that,
+  the two devices communicate directly.
 
 Host Cata if you want to:
 
 - Use a copy that you control, for example a changed copy, or a fixed version.
 - Let other people, for example your band, use your copy.
 
-For all other uses, [usecata.app](https://usecata.app) is sufficient. You can pair a phone and install
+For all other uses, [usecata.app](https://usecata.app) is sufficient. You can use a remote and install
 Cata as an app from it.
 
 ## Requirements
@@ -72,7 +72,10 @@ recipe runs Cata and Caddy with Docker Compose.
    ```yaml
    services:
      cata:
-       build: https://github.com/tranhd95/cata.git#main
+       build:
+         context: https://github.com/tranhd95/cata.git#main
+         args:
+           APP_VERSION: ${APP_VERSION:-}
        environment:
          TRUST_PROXY: "1"
        restart: unless-stopped
@@ -113,6 +116,9 @@ docker compose build --pull cata
 docker compose up -d
 ```
 
+To show a version on the page, set `APP_VERSION` when you build, for example
+`APP_VERSION=0.2.0 docker compose build --pull cata`. Read [The version of a build](#the-version-of-a-build).
+
 ## A different proxy
 
 You can use a different proxy, for example nginx or Traefik. The proxy must:
@@ -135,12 +141,49 @@ HOST=127.0.0.1 TRUST_PROXY=1 PORT=8080 pnpm serve
 
 `HOST=127.0.0.1` lets only programs on the same computer, such as the proxy, connect to the server.
 
+In a clone of the repository, `pnpm build` gets the version from git. To give a different version, set
+`APP_VERSION`, for example `APP_VERSION=0.2.0 pnpm build`.
+
 Put a proxy with HTTPS in front of it. With Caddy, the `Caddyfile` contains
 `reverse_proxy localhost:8080`.
+
+## The version of a build
+
+Each build has a version. The welcome dialog of the page shows it, and the server sends it at
+`/version.json`:
+
+```json
+{ "version": "0.1.1-3-gf10fb01" }
+```
+
+Thus `curl https://cata.example.com/version.json` tells you which build a server has.
+
+The build takes the version from the first of these that is available:
+
+1. The variable `APP_VERSION`, if it is not empty.
+2. `git describe --tags --always --dirty`. At the tag `v0.1.1`, the version is `0.1.1`. Three commits
+   after the tag, it is `0.1.1-3-gf10fb01`. With changes that are not committed, `-dirty` is at the end.
+3. The version in the `package.json` file in the top folder of the repository.
+
+The version has no `v` at the start.
+
+A Docker build cannot ask git, because `.dockerignore` does not send the `.git` folder. Thus give the
+version as the build argument `APP_VERSION`:
+
+```sh
+docker build --build-arg APP_VERSION="$(git describe --tags --always --dirty)" -t cata .
+```
+
+Without the argument, the image has the version in `package.json`. In Compose, give the argument in
+`build.args`, as in the [recipe](#recipe-docker-and-caddy).
+
+> [!NOTE]
+> Deployment scripts can use the build argument `APP_VERSION` and the file `/version.json`. Their names
+> and the shape of the file do not change.
 
 ## Static hosting
 
 You can also put `web/dist/` on a static host. Then send the requests to `/pair` to `serve.ts`.
-Without `/pair`, all functions of the page operate, but you cannot pair a phone.
+Without `/pair`, all functions of the page operate, but you cannot use a remote.
 
 The page uses no external sites: no CDN, no fonts from other servers and no analytics.

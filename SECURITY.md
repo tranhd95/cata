@@ -23,9 +23,10 @@ These parts are in scope:
 
 - The pairing server: [`web/server/signal.ts`](web/server/signal.ts) and
   [`web/server/serve.ts`](web/server/serve.ts).
-- The pairing link, the six-digit code and the connection between the phone and the computer.
+- The remote: the pairing link, the six-digit code and the connection between the remote and the
+  main device.
 - The parsers for preset files (`.catl6p`) and set files (`.catl6a`).
-- Any way for a page, a file or a phone to write to the amp without an action from the user.
+- Any way for a page, a file or a remote to write to the amp without an action from the user.
 
 These parts are out of scope:
 

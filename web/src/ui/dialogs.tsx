@@ -2,7 +2,7 @@
 // something that cannot be taken back. One is open at a time, with focus trapped inside.
 
 import { PRESET_SLOTS } from "cata-core";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { withoutSlot } from "./files.ts";
 import { useDialogFocus } from "./focus.ts";
 import { PresetMenu } from "./PresetMenu.tsx";
@@ -131,6 +131,24 @@ function SaveSheet({ dialog, close }: { dialog: SaveState; close: () => void }) 
 	);
 }
 
+function AskOption({ option }: { option: NonNullable<AskState["option"]> }) {
+	const [checked, setChecked] = useState(option.checked);
+	return (
+		<label class="check askoption">
+			<input
+				type="checkbox"
+				checked={checked}
+				onChange={(event) => {
+					const on = (event.currentTarget as HTMLInputElement).checked;
+					setChecked(on);
+					option.set(on);
+				}}
+			/>
+			<span>{option.label}</span>
+		</label>
+	);
+}
+
 function AskSheet({ question, close }: { question: AskState; close: () => void }) {
 	const sheet = useRef<HTMLDivElement>(null);
 	useDialogFocus(sheet, true);
@@ -148,6 +166,16 @@ function AskSheet({ question, close }: { question: AskState; close: () => void }
 						<p key={line} class={line.startsWith("!") ? "warn" : "hint"}>
 							{line.replace(/^!/, "")}
 						</p>
+					) : "names" in line ? (
+						<ul key={`names-${index}`} class="diff names" aria-label={line.title}>
+							<li class="dtitle">{line.title}</li>
+							{line.names.map((item) => (
+								<li key={item.name}>
+									<span class="dlabel">{item.name}</span>
+									{item.renamed && <span class="dnote">new name: the name is taken</span>}
+								</li>
+							))}
+						</ul>
 					) : "changes" in line ? (
 						<ul
 							key={`changes-${index}`}
@@ -177,6 +205,20 @@ function AskSheet({ question, close }: { question: AskState; close: () => void }
 							))}
 						</div>
 					),
+				)}
+				{question.option && <AskOption option={question.option} />}
+				{question.busy && (
+					// A moving bar; with a count (all 12 presets), a bar that fills.
+					<div
+						class={`askbar${question.done ? " count" : ""}`}
+						role="progressbar"
+						aria-label={question.step === "first" ? question.first?.working : question.working}
+						aria-valuemin={question.done ? 0 : undefined}
+						aria-valuemax={question.done ? 12 : undefined}
+						aria-valuenow={question.done || undefined}
+					>
+						<span style={question.done ? { width: `${(question.done / 12) * 100}%` } : undefined} />
+					</div>
 				)}
 				<div class="actions">
 					{question.first && (

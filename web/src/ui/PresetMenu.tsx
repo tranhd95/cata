@@ -4,7 +4,7 @@
 import { isEdited, PRESET_SLOTS, shownSound } from "cata-core";
 import { useRef, useState } from "preact/hooks";
 import { fmt, fullLabel } from "./describe.ts";
-import { download, withoutSlot } from "./files.ts";
+import { saveFile, withoutSlot } from "./files.ts";
 import { useDialogFocus } from "./focus.ts";
 import {
 	copyTo,
@@ -178,11 +178,12 @@ export function PresetMenu({ target, close }: { target: Ref; close: () => void }
 								disabled={!sound}
 								onClick={() => {
 									if (!sound) return;
-									download(
+									void saveFile(
 										JSON.stringify({ format: "cata-library", version: 1, presets: [sound] }, null, 1),
 										`${sound.name || "preset"}.cata.json`,
+										"Preset file",
+										"Preset exported to a file.",
 									);
-									toast("Preset exported to a file.");
 								}}
 							>
 								Export as file

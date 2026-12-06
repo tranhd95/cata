@@ -6,6 +6,54 @@ This file records the important changes to Cata. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Share.** On a phone or a tablet, an export opens the share sheet: Google Drive, Dropbox, Files, email or a
+  different app, with no sign-in in Cata. On a computer, the file downloads, as before. Chrome shares
+  only some types of file, so there the name gets `.txt` at the end. The imports accept `.txt` files.
+- **Sync** of the libraries between the main device and a remote. When the remote connects and the two
+  libraries are different, it asks to sync them, with "Don't ask again". A button under the library
+  syncs at any time: **Sync with the main device** on the remote, **Sync with the remote** on the main
+  device. Before it syncs, it shows the presets that each device gets. Sync copies only what is missing
+  on each side, and deletes nothing.
+- Cata connects to a Catalyst 100 or 200 as that model. These models have the same MIDI table as the
+  Catalyst 60 with firmware 2, so Cata should work with them. They are not tested, so the page shows
+  **Not tested** and a warning.
+- Preset and set files that you save from a Catalyst 100 or 200 are for that model.
+- `/version.json` tells which build a server has, for example `{ "version": "0.1.1-3-gf10fb01" }`.
+- The build argument `APP_VERSION` gives the version to a Docker build, which has no git data.
+- `pnpm release x.y.z` updates CHANGELOG.md and the version, commits and makes the tag. It does not
+  push.
+
+### Changed
+
+- When the amp loads, reads or saves, the page shows it. The readout shows the preset that you
+  selected at once, says what the amp does, and has a moving bar. The preset row pulses until the amp
+  plays the preset. Dialogs have a progress bar, which fills for all 12 presets. The controls are locked
+  meanwhile, because a change during a load was lost.
+- The welcome dialog and the documents tell which amps Cata supports: firmware 2.02, tested on the
+  Catalyst 60.
+- The welcome dialog shows the exact build, for example 0.1.1-3-gf10fb01. Before, all builds between
+  two releases showed the same version.
+- The version is only in the root `package.json` and in the release tag. The packages `core` and `web`
+  have no version.
+- The server answers 404 for an address that is not a file. Before, it sent the page for each address,
+  also for `/robots.txt`. The page has only one address, `/`.
+- The server sends `.txt` files as text and `.xml` files as XML. Before, it sent them as binary data.
+- "Pair a phone" is now **Remote control**, with a new icon. Any second device can be a remote, not
+  only a phone. The device with the amp is the main device. On the start screen, "Pair with a
+  computer" is now **Use as a remote**, and its button is **Join**. "Unpair" is now **Stop remote**.
+- The documents tell which browsers can be the main device (Web MIDI) and which can be a remote
+  (WebRTC). Chrome on Android is tested as the main device.
+- With a remote, the main device keeps the drafts of the 12 presets on the amp. Both devices show the
+  same drafts, and you can save or discard on either device. Before, each device kept its own drafts:
+  after a save on one device, the other device showed an old draft, and a discard there put the old
+  sound back on the amp. Each device keeps its own library.
+
+### Fixed
+
+- The six-digit remote code is large now (40 px). A style for the text near it made it small.
+
 ## [0.1.1] - 2026-12-05
 
 ### Changed

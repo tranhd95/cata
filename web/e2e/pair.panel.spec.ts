@@ -33,9 +33,9 @@ async function startPairing(computer: Page): Promise<{ link: string; code: strin
 	return pairAgain(computer);
 }
 
-/** Show a new code on the computer, as "Pair a phone" does. */
+/** Show a new code on the computer, as "Remote control" does. */
 async function pairAgain(computer: Page): Promise<{ link: string; code: string }> {
-	// "Pair a phone" shows once an amp is connected; there is none here, so start it the way it would.
+	// "Remote control" shows once an amp is connected; there is none here, so start it the way it would.
 	await computer.evaluate(async () => {
 		const url =
 			performance
@@ -119,7 +119,7 @@ test.beforeEach(async ({ browser, page }, testInfo) => {
 });
 
 const pairedPhone = (handset: Page) =>
-	expect(handset.locator("#status")).toHaveText("The computer is not connected to the amp.", {
+	expect(handset.locator("#status")).toHaveText("The main device is not connected to the amp.", {
 		timeout: 20_000,
 	});
 
@@ -134,18 +134,18 @@ test("the phone that opens the QR link is in at once; it comes back after a relo
 	// no question anywhere: the code was the proof
 	await pairedPhone(handset);
 	await expect(handset.locator(".pairsheet")).toHaveCount(0);
-	await expect(computer.locator("#pair")).toContainText("Android phone paired");
+	await expect(computer.locator("#pair")).toContainText("Remote: Android phone");
 	expect(new URL(handset.url()).hash).toBe(""); // the code is used up
 
 	// a reload of the phone reconnects on its own
 	await handset.reload();
 	await pairedPhone(handset);
-	await expect(computer.locator("#pair")).toContainText("Android phone paired");
+	await expect(computer.locator("#pair")).toContainText("Remote: Android phone");
 
 	// unpairing on the computer tells the phone, which offers no pointless "Try again"
 	await computer.locator("#pair").click();
-	await computer.getByRole("button", { name: "Unpair" }).click();
-	await expect(handset.getByRole("dialog")).toContainText("The computer ended the pairing");
+	await computer.getByRole("button", { name: "Stop remote" }).click();
+	await expect(handset.getByRole("dialog")).toContainText("The main device stopped the remote");
 	await expect(handset.getByRole("button", { name: "Try again" })).toHaveCount(0);
 	await expect(computer.locator("#pair")).toHaveCount(0); // without an amp here, there is nothing to pair
 
@@ -164,15 +164,15 @@ test("a phone pairs by typing the six digits; a reload of the computer's tab kee
 	// a phone with no amp of its own offers to pair with a computer, on its start sheet
 	const handset = await phone(browser);
 	const start = handset.getByRole("dialog", { name: "How do you want to start?" });
-	await expect(start.getByRole("region", { name: "Pair with a computer" })).toBeVisible();
-	await start.getByLabel("Code from the computer").fill(code);
-	await handset.getByRole("button", { name: "Pair", exact: true }).click();
+	await expect(start.getByRole("region", { name: "Use as a remote" })).toBeVisible();
+	await start.getByLabel("Code from the main device").fill(code);
+	await handset.getByRole("button", { name: "Join", exact: true }).click();
 	await pairedPhone(handset);
-	await expect(computer.locator("#pair")).toContainText("Android phone paired");
+	await expect(computer.locator("#pair")).toContainText("Remote: Android phone");
 
 	// the computer's tab reloads: the phone gets back in on its own
 	await computer.reload();
-	await expect(computer.locator("#pair")).toContainText("Android phone paired", { timeout: 20_000 });
+	await expect(computer.locator("#pair")).toContainText("Remote: Android phone", { timeout: 20_000 });
 	await expect(handset.locator(".pairsheet")).toHaveCount(0);
 	await computer
 		.getByRole("dialog", { name: "How do you want to start?" })
@@ -181,11 +181,11 @@ test("a phone pairs by typing the six digits; a reload of the computer's tab kee
 
 	// after unpairing, the phone pairs again with a new typed code
 	await computer.locator("#pair").click();
-	await computer.getByRole("button", { name: "Unpair" }).click();
-	await expect(handset.getByRole("dialog")).toContainText("The computer ended the pairing");
+	await computer.getByRole("button", { name: "Stop remote" }).click();
+	await expect(handset.getByRole("dialog")).toContainText("The main device stopped the remote");
 	const { code: again } = await pairAgain(computer);
-	await handset.getByLabel("Code from the computer").fill(again);
-	await handset.getByRole("button", { name: "Pair", exact: true }).click();
+	await handset.getByLabel("Code from the main device").fill(again);
+	await handset.getByRole("button", { name: "Join", exact: true }).click();
 	await pairedPhone(handset);
 });
 
@@ -196,4 +196,110 @@ test("cancelling on the computer closes the code", async ({ page, browser }) => 
 	await expect(computer.locator(".pairsheet")).toHaveCount(0);
 	const handset = await phone(browser, link);
 	await expect(handset.getByRole("dialog")).toContainText("expired or was already used");
+});
+
+test("the main device keeps the drafts: a save or a discard on the remote shows on both", async ({
+	page,
+	browser,
+}) => {
+	test.setTimeout(90_000); // the simulated amp saves at the speed of the real one
+	const computer = page;
+	await computer.goto("/?sim");
+	await computer.getByRole("button", { name: "Connect to Catalyst 60 (simulated)" }).click();
+	await expect(computer.locator("#status")).toContainText("Connected");
+	await computer.locator("#pair").click();
+	const qr = computer.locator(".pairwait .qr");
+	await expect(qr).toHaveAttribute("data-link", /#pair=[0-9a-f]{32}$/);
+
+	// a remote with a large screen, so that its preset list shows
+	const context = await browser.newContext({ baseURL: "http://localhost:5173", storageState: WELCOMED });
+	phones.push(context);
+	const remote = await context.newPage();
+	await remote.goto((await qr.getAttribute("data-link")) ?? "");
+	await expect(computer.locator("#pair")).toContainText("Remote:", { timeout: 20_000 });
+
+	const edited = (on: Page) => on.locator(".side .pmain.edited");
+	const gain = (on: Page) => on.locator(".knob[data-key=gain]");
+	// the same number of drafts on both, once neither is busy with the amp
+	const both = async (count: number) => {
+		for (const on of [computer, remote]) {
+			await expect(on.locator("#side")).not.toHaveAttribute("data-busy", "yes", { timeout: 20_000 });
+			await expect(edited(on)).toHaveCount(count, { timeout: 10_000 });
+		}
+	};
+	const raise = async (on: Page) => {
+		await gain(on).focus();
+		for (let i = 0; i < 5; i++) await on.keyboard.press("ArrowUp");
+	};
+	await expect(gain(remote)).toHaveAttribute("aria-valuetext", "25 %");
+
+	// a change on the remote is a draft on both; Save all on the remote saves it for both
+	await raise(remote);
+	await both(1);
+	await remote.locator("#save-all").click();
+	await remote.locator("#modal button.apply").click();
+	await both(0);
+
+	// a change on the main device, discarded on the remote: both go back to the saved 30 %
+	await raise(computer);
+	await both(1);
+	await remote.locator(".pundo").first().click();
+	await remote.locator("#modal button.apply").click();
+	await both(0);
+	await expect(gain(computer)).toHaveAttribute("aria-valuetext", "30 %");
+	await expect(gain(remote)).toHaveAttribute("aria-valuetext", "30 %");
+});
+
+test("the remote offers to sync the libraries when it connects; Sync on either device makes them the same", async ({
+	page,
+	browser,
+}) => {
+	test.setTimeout(90_000);
+	const computer = page;
+	await computer.goto("/?sim");
+	await computer.getByRole("button", { name: "Connect to Catalyst 60 (simulated)" }).click();
+	await expect(computer.locator("#status")).toContainText("Connected");
+	await computer.getByRole("button", { name: "Settings of preset 1A" }).click();
+	await computer.getByRole("button", { name: "Copy to library" }).click();
+	await expect(computer.locator("#library .pmain")).toHaveText(["Clean Sparkle"]);
+	await computer.keyboard.press("Escape");
+
+	await computer.locator("#pair").click();
+	const qr = computer.locator(".pairwait .qr");
+	await expect(qr).toHaveAttribute("data-link", /#pair=[0-9a-f]{32}$/);
+	const context = await browser.newContext({ baseURL: "http://localhost:5173", storageState: WELCOMED });
+	phones.push(context);
+	const remote = await context.newPage();
+	await remote.goto((await qr.getAttribute("data-link")) ?? "");
+
+	const question = remote.getByRole("dialog", { name: "Sync the libraries?" });
+	// It lists the presets that each device gets.
+	const toRemote = question.getByRole("list", { name: "To this device, from the main device (1)" });
+	await expect(toRemote).toContainText("Clean Sparkle", { timeout: 20_000 });
+	await expect(question.getByRole("list")).toHaveCount(1);
+	await expect(question.getByLabel("Don't ask again")).not.toBeChecked();
+	await question.getByRole("button", { name: "Sync" }).click();
+	await expect(remote.locator("#library .pmain")).toHaveText(["Clean Sparkle"]);
+	await expect(computer.locator("#library .pmain")).toHaveText(["Clean Sparkle"]);
+
+	await remote.getByRole("button", { name: "Sync with the main device" }).click();
+	await expect(remote.locator(".toast")).toContainText("The two libraries have the same presets.");
+
+	// the main device syncs too, from its own button; it does not have the "ask" setting of the remote
+	await computer.getByRole("button", { name: "Settings of preset 1B" }).click();
+	await computer.getByRole("button", { name: "Copy to library" }).click();
+	await expect(computer.locator("#library .pmain")).toHaveText(["Clean Sparkle", "Edge of Breakup"]);
+	await computer.keyboard.press("Escape");
+	await computer.getByRole("button", { name: "Sync with the remote" }).click();
+	const fromMain = computer.getByRole("dialog", { name: "Sync the libraries" });
+	await expect(fromMain.getByRole("list", { name: "To the remote, from this device (1)" })).toContainText(
+		"Edge of Breakup",
+	);
+	await expect(fromMain.getByRole("checkbox")).toHaveCount(0);
+	await fromMain.getByRole("button", { name: "Sync" }).click();
+	await expect(remote.locator("#library .pmain")).toHaveText(["Clean Sparkle", "Edge of Breakup"]);
+	await expect(remote.locator(".toast")).toContainText("The main device added a preset to the library.");
+	await expect(computer.locator(".toast")).toContainText(
+		"Libraries synced: 0 presets came here, 1 preset went to the remote.",
+	);
 });

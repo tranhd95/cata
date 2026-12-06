@@ -38,7 +38,8 @@ test("a first visit shows the welcome; “Don't show this again” keeps it clos
 	const welcome = page.getByRole("dialog", { name: "Welcome to Cata" });
 	await expect(welcome).toContainText("did not make this app");
 	await expect(welcome).toContainText("Tested only on a Catalyst 60 with firmware 2.02");
-	await expect(welcome).toContainText(/Version \d+\.\d+\.\d+\./);
+	// A release (0.1.1), a build after it (0.1.1-3-gf10fb01, maybe -dirty), or a commit only (a clone without tags).
+	await expect(welcome).toContainText(/Version (\d+\.\d+\.\d+[\w.-]*|[0-9a-f]{7,}(-dirty)?)\. /);
 	await expect(welcome.getByRole("link", { name: "Cata on GitHub" })).toHaveAttribute(
 		"href",
 		"https://github.com/tranhd95/cata",
@@ -68,8 +69,8 @@ test("without an amp, the start sheet offers both ways in; Connect opens it agai
 	await page.goto("/");
 	const start = page.getByRole("dialog", { name: "How do you want to start?" });
 	await expect(start.getByRole("region", { name: "Connect the amp" })).toBeVisible();
-	await expect(start.getByRole("region", { name: "Pair with a computer" })).toBeVisible();
-	await expect(start.getByLabel("Code from the computer")).toBeVisible();
+	await expect(start.getByRole("region", { name: "Use as a remote" })).toBeVisible();
+	await expect(start.getByLabel("Code from the main device")).toBeVisible();
 	await start.getByRole("button", { name: "Close", exact: true }).click();
 	await expect(start).toHaveCount(0);
 	await page.locator("#read").click();

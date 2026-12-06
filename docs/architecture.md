@@ -8,7 +8,7 @@ who use `cata-core` in a different program.
 - [The transport](#the-transport)
 - [How Cata communicates with the amp](#how-cata-communicates-with-the-amp)
 - [State, presets and drafts](#state-presets-and-drafts)
-- [Phone pairing](#phone-pairing)
+- [The remote (pairing)](#the-remote-pairing)
 - [Design files](#design-files)
 
 ## Overview
@@ -18,14 +18,14 @@ flowchart LR
     amp["Catalyst 60"] <-->|USB MIDI| transport["Web MIDI transport<br/>web/src/webmidi.ts"]
     transport <--> core["cata-core<br/>Session, Amp"]
     core <--> page["Editor page<br/>web/src/ui"]
-    page <-->|WebRTC data channel| phone["Paired phone<br/>web/src/pair"]
+    page <-->|WebRTC data channel| remote["Remote<br/>web/src/pair"]
     page -.-|one offer, one answer| server["Pairing server<br/>web/server/signal.ts"]
-    phone -.-|one offer, one answer| server
+    remote -.-|one offer, one answer| server
 ```
 
-The computer has the USB connection to the amp. `cata-core` makes and reads the messages of the amp.
-The editor page shows the state of the amp and sends the changes of the user. A paired phone sends its
-requests to the page on the computer, and the computer sends them to the amp.
+The main device has the USB connection to the amp. `cata-core` makes and reads the messages of the
+amp. The editor page shows the state of the amp and sends the changes of the user. A remote sends its
+requests to the page on the main device, and the main device sends them to the amp.
 
 ## Packages
 
@@ -117,26 +117,46 @@ A different editor can change a preset while Cata is not connected. Cata then fi
 that is not the saved sound and not the draft. In this case, Cata takes the sound of the amp as the
 saved version. Thus Cata does not show a false draft.
 
-## Phone pairing
+## The remote (pairing)
 
-The computer is the host. It keeps the `Amp` and the Web MIDI connection. The phone uses a remote amp
-that has the same interface, and sends each request to the computer over a WebRTC data channel.
+The page calls this function **Remote control**. The code and this document call the connection
+**pairing**. The main device (a computer, or an Android device) is the host. It keeps the `Amp` and
+the Web MIDI connection. The remote, any device with a browser, uses a remote amp that has the same
+interface, and sends each request to the main device over a WebRTC data channel.
+
+The main device owns the 12 slots: their drafts, their saved copies, and which preset is current. It
+sends them to the remote after each change (`SharedPresets` in `link.ts`). On the remote, each change
+to a slot (select, save, discard, rename, move, copy, read all, write all) goes to the preset manager
+of the main device (`forRemote` in `manager.ts`). The manager does one task at a time, so two devices
+cannot save at the same time. Messages and errors go back to the device that asked.
+
+Each browser keeps its own library (`web/src/ui/storage.ts`). When the remote plays a preset from its
+library, it tells the main device, which then has no current preset. Thus the main device does not
+take the sound as a draft of a slot, and the remote keeps the draft of its library preset.
+
+Sync of the libraries (`web/src/ui/sync.ts`) runs on the device where you select it. It gets the saved
+presets of the other device's library, and compares them by settings, not by name. It sends the presets
+that the other device does not have, and adds the presets that it does not have. `addToLibrary` gives a
+number to a name that is taken. Sync deletes nothing. The library calls do not need the amp. The remote
+asks with `presets.libraryList` and `presets.libraryAdd`. The main device asks the remote with an `ask`
+message, and the remote replies with an `answer` message (`askRemote` in `host.ts`).
 
 | File                                                  | Contents                                                      |
 | ----------------------------------------------------- | ------------------------------------------------------------- |
-| [`web/src/pair/link.ts`](../web/src/pair/link.ts)     | The WebRTC connection and the data channel                    |
-| [`web/src/pair/host.ts`](../web/src/pair/host.ts)     | The side of the computer: the code, the requests of the phone |
-| [`web/src/pair/remote.ts`](../web/src/pair/remote.ts) | The side of the phone: the remote amp                         |
+| [`web/src/pair/link.ts`](../web/src/pair/link.ts)     | The WebRTC connection, the data channel and its messages      |
+| [`web/src/pair/host.ts`](../web/src/pair/host.ts)     | The main device: the code, the requests of the remote         |
+| [`web/src/pair/remote.ts`](../web/src/pair/remote.ts) | The remote: an amp that is on the main device                 |
+| [`web/src/ui/sync.ts`](../web/src/ui/sync.ts)         | Sync of the two libraries                                     |
 | [`web/server/signal.ts`](../web/server/signal.ts)     | The pairing server: one offer and one answer                  |
 
 This is the sequence:
 
-1. The computer asks the server for a room. The server gives a long random id and a six-digit code.
+1. The main device asks the server for a room. The server gives a long random id and a six-digit code.
    The room stays open for ten minutes.
-2. The computer shows the id in a QR code, and the six-digit code as text.
-3. The phone sends its WebRTC offer to the room, with the id or the code. Only the first phone can
+2. The main device shows the id in a QR code, and the six-digit code as text.
+3. The remote sends its WebRTC offer to the room, with the id or the code. Only the first remote can
    enter.
-4. The computer sends its answer. The two browsers then connect directly.
+4. The main device sends its answer. The two browsers then connect directly.
 5. After that, all messages go over the data channel. The server does not see them.
 
 The connection uses no STUN or TURN server (`iceServers: []`). Thus it operates only on the local
@@ -146,11 +166,11 @@ Security:
 
 - Nobody can guess the long id. A person can guess the six-digit code. Thus, after ten wrong codes
   from one address, the server refuses that address for ten minutes.
-- When the connection stops, the computer opens a room with an id that only the computer and the phone
-  know. The phone uses it to connect again. A new code is not necessary. A room under that id that is
-  still open can be replaced only with its key, so the phone cannot take the place of the computer.
+- When the connection stops, the main device opens a room with an id that only the two devices know.
+  The remote uses it to connect again. A new code is not necessary. A room under that id that is still
+  open can be replaced only with its key, so the remote cannot take the place of the main device.
 - The server limits the rooms: 500 in all, 20 from one address, and four waiting requests in one room.
-- A reload of the computer tab keeps the pairing. A close of the tab stops it.
+- A reload of the tab on the main device keeps the pairing. A close of the tab stops it.
 
 ## Design files
 

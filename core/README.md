@@ -9,7 +9,8 @@ Bluetooth MIDI or a test double.
 
 > [!IMPORTANT]
 > Not affiliated with, endorsed by or supported by Line 6 or Yamaha Guitar Group. Tested only on a
-> Catalyst 60 with firmware 2.02. A different firmware can operate differently.
+> Catalyst 60 with firmware 2.02. The Catalyst 100 and 200 have the same MIDI table and should work,
+> but they are not tested. A different firmware can operate differently.
 
 ## Install
 
@@ -43,7 +44,7 @@ const transport: Transport = {
 
 const amp = new Amp(transport, { onChange: (a) => render(a.state) });
 await amp.connect(); // identity, model and firmware check, full read; then it follows the amp
-amp.info; // { model: true, firmware: "2.02", tested: true }
+amp.info; // { name: "Catalyst 60", model: true, firmware: "2.02", tested: true }
 
 await amp.setTone({ amp: "Chime", gain: 40, fx2Model: "Hall" }); // main controls, 0-100 %
 await amp.setEffect("fx2", "Decay", 70); // advanced settings, in the units of Catalyst Edit
@@ -98,6 +99,6 @@ The tools are TypeScript (strict), Biome and Vitest. For the tests, read
   connect while Catalyst Edit is connected, Catalyst Edit loses its connection. Two programs at the
   same time give wrong values. Disconnect one program before you connect the other.
 - **The amp must load a preset to read it.** `Amp.exportSet` makes each preset the current sound and
-  reads it. This takes approximately 1.4 seconds for each preset, and you hear each preset.
+  reads it. This takes approximately 0.5 seconds for each preset, and you hear each preset.
 - **Some units are different from Catalyst Edit.** The delay time is in milliseconds, where Catalyst
   Edit shows seconds. Some settings stay in percent.

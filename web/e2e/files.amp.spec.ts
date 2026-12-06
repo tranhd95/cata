@@ -94,9 +94,13 @@ async function download(action: () => Promise<void>, timeout = 30_000) {
 	return { name: file.suggestedFilename(), path, text: readFileSync(path, "utf8") };
 }
 
-/** Click something that asks for a file, and give it one. */
 /** Wait until the preset manager has finished with the amp. */
 const idle = () => expect(page.locator("#side[data-busy]")).toHaveCount(0, { timeout: 30_000 });
+
+/** Manual mode: the readout shows M. The Manual row is then the current row of the list too. */
+const inManual = async () => (await page.locator("#readout .lcd").textContent())?.trim() === "M";
+
+/** Click something that asks for a file, and give it one. */
 
 async function choose(action: () => Promise<void>, path: string) {
 	const [chooser] = await Promise.all([page.waitForEvent("filechooser"), action()]);
@@ -127,10 +131,11 @@ test("connects and shows the amp's presets", async () => {
 
 test("knobs reach the amp: a main control and an advanced setting", async () => {
 	// Work on a preset, not in Manual mode: a preset has a saved version to compare with.
-	if ((await page.locator("#side .plist:not(.lib) .pmain.cur").count()) === 0) {
+	if (await inManual()) {
 		await page.locator("#side .plist:not(.lib) .pmain").nth(11).click();
 		await idle();
 	}
+	await expect(page.locator("#readout .lcd")).not.toHaveText("M", { timeout: 15_000 });
 	await expect(page.locator("#side .plist:not(.lib) .pmain.cur")).toHaveCount(1, { timeout: 15_000 });
 	// The changes are not saved; the next test loads the preset again, which undoes them.
 	for (const key of ["gain", "amp/Sag"]) {
@@ -235,7 +240,8 @@ test("a changed control shows what the saved preset has", async () => {
 
 test("the big knob of a pitch effect is its interval, and Disconnect lets go of the amp", async () => {
 	// not saved; the next test loads the preset again
-	await page.locator("#card-fx2 .tab", { hasText: "Pitch/Filter" }).click();
+	// The tab shows the category Pitch/Filter as "Pitch".
+	await page.locator("#card-fx2").getByRole("tab", { name: "Pitch", exact: true }).click();
 	await page.locator("#card-fx2 .chip", { hasText: "Pitch Shift" }).click();
 	const interval = page.locator('.knob[data-key="fx2Amount"]');
 	await expect(interval.locator(".kl")).toHaveText("Interval", { timeout: 10_000 });
@@ -251,6 +257,10 @@ test("the big knob of a pitch effect is its interval, and Disconnect lets go of 
 	await expect(interval.locator(".kv")).toHaveText("+7 st");
 
 	await page.locator("#disconnect").click();
+	// The changes above are a draft, so the page asks first. The draft stays.
+	const question = page.getByRole("dialog", { name: "Disconnect from the amp?" });
+	await expect(question).toContainText("unsaved changes");
+	await question.getByRole("button", { name: "Disconnect", exact: true }).click();
 	await expect(page.locator("#status")).toHaveText("Not connected");
 	await expect(page.locator("#disconnect")).toHaveCount(0);
 	await connect();
@@ -258,7 +268,8 @@ test("the big knob of a pitch effect is its interval, and Disconnect lets go of 
 
 test("discarding from the channel box takes the knob back, and no change is shown after", async () => {
 	const current = page.locator("#side .plist:not(.lib) .pmain.cur");
-	if ((await current.count()) === 0) await page.locator("#side .plist:not(.lib) .pmain").nth(1).click();
+	if ((await current.count()) === 0 || (await inManual()))
+		await page.locator("#side .plist:not(.lib) .pmain").nth(1).click();
 	await idle();
 	// start from the saved version
 	if (await current.locator(".dot").count()) {
@@ -347,6 +358,14 @@ test("presets are managed with drafts: rename, discard, swap, save all", async (
 	// Your presets carry their slot in the name ("5A Night Drive"); leave that out when comparing.
 	const nameOf = async (slot: string) =>
 		((await row(slot).locator(".nm").textContent()) ?? "").replace(/^[1-6][AB] /, "");
+	// Save all first shows what changes in each preset; its own button writes them.
+	const saveAll = async () => {
+		await page.locator("#save-all").click();
+		await page
+			.getByRole("dialog", { name: /^Save \d+ modified presets?\?$/ })
+			.getByRole("button", { name: /^Save all/ })
+			.click();
+	};
 	const more = async (slot: string) => {
 		await row(slot).locator(".pmore").click();
 		return page.getByRole("dialog", { name: `Preset ${slot}` });
@@ -386,8 +405,12 @@ test("presets are managed with drafts: rename, discard, swap, save all", async (
 	await expect(page.locator("#cards .changed")).toHaveCount(0);
 	await expect(row("5A").locator(".dot")).toHaveCount(1);
 	await expect(page.locator("#save-all")).toHaveText("Save all (1)", { timeout: 15_000 });
-	// the arrow beside the gear takes it back in one click
+	// the arrow beside the gear takes it back, after a question
 	await row("5A").locator(".pundo").click();
+	await page
+		.getByRole("dialog", { name: "Discard changes to preset 5A?" })
+		.getByRole("button", { name: "Discard changes", exact: true })
+		.click();
 	await expect(row("5A").locator(".dot")).toHaveCount(0, { timeout: 15_000 });
 	await expect(row("5A").locator(".pundo")).toHaveCount(0);
 	await expect(page.locator("#save-all")).toBeDisabled();
@@ -410,7 +433,7 @@ test("presets are managed with drafts: rename, discard, swap, save all", async (
 	await row("5A").locator(".pmain").dragTo(row("5B").locator(".pmain"));
 	await expect(page.locator("#save-all")).toHaveText("Save all (2)", { timeout: 30_000 });
 	expect([await nameOf("5A"), await nameOf("5B")]).toEqual([second, first]);
-	await page.locator("#save-all").click();
+	await saveAll();
 	await expect(toast(page)).toContainText("All changes saved", { timeout: 30_000 });
 	await expect(page.locator("#side .plist .dot")).toHaveCount(0);
 
@@ -422,7 +445,7 @@ test("presets are managed with drafts: rename, discard, swap, save all", async (
 	// Swap back and save, so that the amp ends as it started.
 	await row("5A").locator(".pmain").dragTo(row("5B").locator(".pmain"));
 	await expect(page.locator("#save-all")).toHaveText("Save all (2)", { timeout: 30_000 });
-	await page.locator("#save-all").click();
+	await saveAll();
 	await expect(toast(page)).toContainText("All changes saved", { timeout: 30_000 });
 	await idle();
 	const after = await download(async () => {

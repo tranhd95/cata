@@ -6,6 +6,7 @@ This document tells you how to test Cata, with and without an amp.
 | --------------------------- | ------------------------------------------------------- | ------------- | ----- |
 | [Core tests](#core-tests)   | `pnpm check`                                            | No            | Yes   |
 | [Page tests](#page-tests)   | `pnpm test:e2e`, `pnpm --filter cata-web test:browsers` | No            | Yes   |
+| [Server tests](#server-tests) | `pnpm build`, then `pnpm --filter cata-web test:server` | No          | No    |
 | [Amp tests](#amp-tests)     | `pnpm test:amp`                                         | Yes           | No    |
 | [Real phones](#real-phones) | A checklist, by hand                                    | Yes           | No    |
 
@@ -109,6 +110,19 @@ pnpm --filter cata-web test:browsers
 
 To keep the setting, set `PLAYWRIGHT_BROWSERS_PATH` as a user environment variable.
 
+## Server tests
+
+The page tests use the Vite dev server. The production server,
+[`web/server/serve.ts`](../web/server/serve.ts), is different. Thus
+[`web/server/serve.test.ts`](../web/server/serve.test.ts) starts `serve.ts` with the built page and
+examines its responses: the page, the built files, the file types and the cache headers. A path that is
+not a file must get 404, not the page. The tests use the test runner of Node, with no packages.
+
+```sh
+pnpm build
+pnpm --filter cata-web test:server
+```
+
 ## Amp tests
 
 The amp tests are in `web/e2e/*.amp.spec.ts`. They use a real amp on this computer.
@@ -135,14 +149,22 @@ CI does not run the amp tests.
 ## Real phones
 
 Emulated phones do not show all problems, mostly on iPhone. Before a release, do this checklist on a
-real iPhone and a real Android phone. Use the same Wi-Fi network as the connected computer.
+real iPhone and a real Android phone. Use the same Wi-Fi network as the main device.
 
-1. Pair with the QR code. Then pair again with the six digits. Use Chrome or Edge on the computer. On
-   the phone, do this one time in its usual browser and one time in Firefox.
+1. Start a remote with the QR code. Then start it again with the six digits. Use Chrome or Edge on
+   the computer. On the phone, do this one time in its usual browser and one time in Firefox.
 2. Turn a knob on the phone. Make sure that the amp changes. Turn a knob on the amp. Make sure that
    the phone changes.
-3. Load a different preset, change it, and save it. Then change it and discard the change.
+3. Load a different preset, change it, and save it. Then change it and discard the change. Make sure
+   that the computer shows the same drafts as the phone.
 4. Turn the phone to landscape and back. Lock the phone for one minute, then unlock it. Make sure that
    the phone connects again, or tells you what to do.
-5. Make sure that no part of the page goes past the edge of the screen. Make sure that you can touch
+5. Put a different preset in the library of each device. Select **Sync with the main device**. Make
+   sure that both libraries then have both presets.
+6. Select **Export library** on the phone. Make sure that the share sheet opens, and save the file to
+   Google Drive or Files. On Android, the name ends in `.txt`. Add the file again with **Add from
+   file**.
+7. Make sure that no part of the page goes past the edge of the screen. Make sure that you can touch
    each button easily with a thumb.
+8. On the Android phone, connect the amp directly with a USB cable, in Chrome. Make sure that Cata
+   finds the amp and that a knob change reaches the amp.

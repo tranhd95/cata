@@ -5,7 +5,7 @@ import { phoneOf } from "./devices.ts";
 // What differs between browsers: one without Web MIDI (Safari, most phone browsers), and the page on a
 // phone in each engine.
 
-test("a browser without Web MIDI says so and still offers pairing and the demo", async ({ page }) => {
+test("a browser without Web MIDI says so and still offers the remote and the demo", async ({ page }) => {
 	const errors: string[] = [];
 	page.on("pageerror", (error) => errors.push(error.message));
 	await page.addInitScript(() => {
@@ -14,7 +14,7 @@ test("a browser without Web MIDI says so and still offers pairing and the demo",
 	await page.goto("/");
 	const sheet = page.getByRole("dialog", { name: "How do you want to start?" });
 	await expect(sheet).toContainText("This browser has no Web MIDI.");
-	await expect(sheet.getByRole("textbox", { name: "Code from the computer" })).toBeVisible();
+	await expect(sheet.getByRole("textbox", { name: "Code from the main device" })).toBeVisible();
 	await expect(sheet.getByRole("button", { name: "Try a demo amp" })).toBeVisible();
 	await sheet.getByRole("button", { name: "Close", exact: true }).click();
 	await expect(sheet).toBeHidden();
@@ -42,7 +42,7 @@ test("on a phone the page fits the screen, connected or not", async ({ browser }
 	const sheet = page.getByRole("dialog", { name: "How do you want to start?" });
 	await expect(sheet).toBeVisible();
 	const card = await sheet.boundingBox();
-	const pair = await sheet.getByRole("button", { name: "Pair", exact: true }).boundingBox();
+	const pair = await sheet.getByRole("button", { name: "Join", exact: true }).boundingBox();
 	expect(card && pair && card.x + card.width - (pair.x + pair.width)).toBeGreaterThanOrEqual(8);
 	expect(await overflow(page)).toBe(0);
 

@@ -3,6 +3,8 @@
 
 import { type Entry, isEdited, PRESET_SLOTS, shownSound } from "cata-core";
 import { useRef } from "preact/hooks";
+import { remote } from "../device.ts";
+import { usePairHost } from "../pair/host.ts";
 import { soundChanges } from "./describe.ts";
 import { exportAll, exportLibrary, exportSound, importAll, importToLibrary, withoutSlot } from "./files.ts";
 import { Icon } from "./Icon.tsx";
@@ -12,6 +14,7 @@ import {
 	discard,
 	discardAll,
 	editedCount,
+	entryOf,
 	type Ref,
 	sameRef,
 	saveAll,
@@ -19,6 +22,7 @@ import {
 	swap,
 } from "./manager.ts";
 import { ask, type Change, cycleTheme, getUi, isNarrow, recall, setSide, update, useUi } from "./store.ts";
+import { offerSync } from "./sync.ts";
 import { showWelcome } from "./Welcome.tsx";
 
 const DRAG_TYPE = "application/x-cata-preset";
@@ -42,8 +46,11 @@ function Row(props: {
 	onDropped?: (from: Ref) => void;
 	slide?: number;
 }) {
-	const { current, working, picked } = useUi();
+	const { current, working, picked, loading } = useUi();
 	const isCurrent = sameRef(current, props.target);
+	const isLoading = sameRef(loading, props.target);
+	// A click marks the row at once; it pulses until the amp plays the preset.
+	const lit = loading ? isLoading : isCurrent;
 	const isPicked = sameRef(picked, props.target);
 	const hold = useRef<{ timer: number; fired: boolean } | null>(null);
 	const startHold = (event: PointerEvent) => {
@@ -104,8 +111,9 @@ function Row(props: {
 		>
 			<button
 				type="button"
-				class={`pmain${isCurrent ? " cur" : ""}${edited ? " edited" : ""}`}
+				class={`pmain${lit ? " cur" : ""}${isLoading ? " loading" : ""}${edited ? " edited" : ""}`}
 				aria-current={isCurrent ? "true" : undefined}
+				aria-busy={isLoading ? "true" : undefined}
 				disabled={working !== null}
 				draggable
 				onDragStart={(event) => event.dataTransfer?.setData(DRAG_TYPE, JSON.stringify(props.target))}
@@ -198,6 +206,7 @@ function askDiscardAll(): void {
 
 export function Sidebar() {
 	const { snap, bank, library, current, working, swapMark, picked, theme } = useUi();
+	const { state: hostState } = usePairHost();
 	const count = editedCount();
 	const isManual = snap.midi.state === "connected" && snap.presetIndex === 0 && current === null;
 	const isDark =
@@ -325,6 +334,19 @@ export function Sidebar() {
 					Export library
 				</button>
 			</div>
+			{(remote || hostState.kind === "paired") && (
+				<div class="filebtns">
+					<button
+						class="btn"
+						type="button"
+						disabled={(remote ? remote.link.kind !== "open" : false) || working !== null}
+						onClick={() => void offerSync()}
+					>
+						<Icon name="remote" size={15} />
+						<span>{remote ? "Sync with the main device" : "Sync with the remote"}</span>
+					</button>
+				</div>
+			)}
 			<p class="hint">Stored locally in this browser. Export the library for a permanent backup.</p>
 
 			<div class="ampbtns" data-needs-amp>
@@ -375,7 +397,13 @@ export function Sidebar() {
 
 /** The button in the header that opens and closes the sidebar; it shows the current preset's name. */
 export function PresetsButton() {
-	const { snap, sideOpen } = useUi();
+	const { snap, sideOpen, loading } = useUi();
+	// While a preset loads, the name of that preset: the click has an answer at once.
+	const loadingName = loading
+		? [loading.kind === "slot" ? PRESET_SLOTS[loading.index] : "", shownSound(entryOf(loading))?.name]
+				.filter(Boolean)
+				.join(" ")
+		: "";
 	return (
 		<div id="presets" class="pmenu">
 			<button
@@ -390,7 +418,7 @@ export function PresetsButton() {
 				}}
 			>
 				<Icon name="sidebar" />
-				<b>{snap.presetName || "Presets"}</b>
+				<b>{loadingName || snap.presetName || "Presets"}</b>
 			</button>
 		</div>
 	);

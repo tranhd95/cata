@@ -6,6 +6,8 @@ import { useEffect, useState } from "preact/hooks";
 import { PAIRING_KEYS, simulated } from "../demo.ts";
 import { device, remote } from "../device.ts";
 import { celebrate } from "../ui/celebrate.ts";
+import { forRemote, sharedPresets } from "../ui/manager.ts";
+import { idle, subscribe } from "../ui/store.ts";
 import { gathered, type Message, newConnection, opened, pairUrl, post, signal, Wire } from "./link.ts";
 
 export type HostState =
@@ -61,8 +63,9 @@ async function openRoom(
 	key?: string,
 ): Promise<{ id: string; code: string | null; key: string }> {
 	const res = await post("/pair", id ? { id, key } : {});
-	if (res.status === 429) throw new Error("Too many pairings from this network. Try again in a few minutes.");
-	if (res.status !== 200 || !res.body) throw new Error("The pairing server did not reply. Try again.");
+	if (res.status === 429)
+		throw new Error("Too many remote codes from this network. Try again in a few minutes.");
+	if (res.status !== 200 || !res.body) throw new Error("The server did not reply. Try again.");
 	const { body } = res;
 	return {
 		id: String(body.id),
@@ -77,7 +80,25 @@ async function closeRoom(): Promise<void> {
 	if (old) await fetch(`/pair/${old.id}?key=${old.key}`, { method: "DELETE" }).catch(() => undefined);
 }
 
+// ---- what this device asks the remote: its library, for a sync ----
+
+let nextAsk = 1;
+const asking = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+
+/** Ask the connected remote to do something. Rejects if no remote is connected, or with its error. */
+export function askRemote<T>(action: string, args: unknown[]): Promise<T> {
+	const to = wire;
+	if (state.kind !== "paired" || !to) return Promise.reject(new Error("No remote is connected."));
+	const id = nextAsk++;
+	return new Promise<T>((resolve, reject) => {
+		asking.set(id, { resolve: resolve as (value: unknown) => void, reject });
+		to.send({ t: "ask", id, m: action, a: args });
+	});
+}
+
 function closePeer(): void {
+	for (const pending of asking.values()) pending.reject(new Error("Lost the connection to the remote."));
+	asking.clear();
 	stopPushing?.();
 	stopPushing = null;
 	wire = null;
@@ -95,10 +116,10 @@ async function waitOffer(my: number): Promise<{ sdp: string; name: string } | nu
 	const res = await signal(`/pair/${current.id}/offer?key=${current.key}`, { wait: () => my === session });
 	if (my !== session) return null;
 	if (res.status === 404) throw Object.assign(new Error("The code expired. Start again."), { expired: true });
-	if (res.status !== 200) throw new Error("The pairing server did not reply. Try again.");
+	if (res.status !== 200) throw new Error("The server did not reply. Try again.");
 	const offer = JSON.parse(String(res.body?.message)) as { sdp?: unknown; name?: unknown };
-	if (typeof offer.sdp !== "string") throw new Error("The phone sent a message that is not correct.");
-	return { sdp: offer.sdp, name: typeof offer.name === "string" ? offer.name.slice(0, 40) : "A phone" };
+	if (typeof offer.sdp !== "string") throw new Error("The remote sent a message that is not correct.");
+	return { sdp: offer.sdp, name: typeof offer.name === "string" ? offer.name.slice(0, 40) : "A device" };
 }
 
 async function prepareAnswer(sdp: string): Promise<void> {
@@ -118,7 +139,7 @@ async function connect(my: number, again = false): Promise<void> {
 	const current = room;
 	if (!current || !pc || !answer) throw new Error("Nothing to connect to.");
 	const res = await post(`/pair/${current.id}/answer`, { key: current.key, message: answer });
-	if (res.status !== 204) throw new Error("The pairing server did not reply. Try again.");
+	if (res.status !== 204) throw new Error("The server did not reply. Try again.");
 	room = null; // the server closes the room once the phone has the answer
 	const connection = pc;
 	await opened(connection, () => channel);
@@ -126,7 +147,7 @@ async function connect(my: number, again = false): Promise<void> {
 	serve(channel);
 	set({ kind: "paired", name: peer }, false);
 	if (again) celebrate("Reconnected", peer, true);
-	else celebrate("Phone paired", `${peer} is now a remote for this page.`);
+	else celebrate("Remote connected", `${peer} now controls the amp through this page.`);
 }
 
 /** Show a new code and wait for a phone. */
@@ -188,11 +209,23 @@ const CALLS: Record<string, Call> = {
 async function answerCall(to: Wire, message: Message): Promise<void> {
 	const id = message.id;
 	const call = CALLS[String(message.m)];
+	const name = String(message.m);
 	try {
-		if (!call) throw new Error(`This computer cannot do “${String(message.m)}”.`);
-		if (!device.connected) throw new Error("The computer is not connected to the amp.");
+		// The libraries can sync without the amp.
+		if (!device.connected && !name.startsWith("presets.library"))
+			throw new Error("The main device is not connected to the amp.");
 		const args = Array.isArray(message.a) ? message.a : [];
-		const value = await call(args, (done) => to.send({ t: "progress", id, done }));
+		const progress = (done: number) => to.send({ t: "progress", id, done });
+		let value: unknown;
+		if (name.startsWith("presets.")) {
+			// The preset manager of this device does it, so that the twelve presets have one owner.
+			value = await forRemote(name.slice("presets.".length), args, progress);
+		} else {
+			if (!call) throw new Error(`The main device cannot do “${name}”.`);
+			// One conversation with the amp at a time: a knob of the remote waits for a save here to end.
+			await idle();
+			value = await call(args, progress);
+		}
 		to.send({ t: "res", id, ok: true, value: value ?? null });
 	} catch (error) {
 		to.send({ t: "res", id, ok: false, error: failure(error) });
@@ -224,13 +257,36 @@ function serve(open: RTCDataChannel): void {
 	const unsubscribe = device.subscribe(() => {
 		timer ??= window.setTimeout(push, 40);
 	});
+	// The twelve presets as this device keeps them: after each change, at most every 40 ms.
+	let presetsTimer: number | undefined;
+	let sent = "";
+	const pushPresets = () => {
+		presetsTimer = undefined;
+		const presets = sharedPresets();
+		const text = JSON.stringify(presets);
+		if (text === sent) return;
+		sent = text;
+		to.send({ t: "presets", presets });
+	};
+	pushPresets();
+	const unsubscribePresets = subscribe(() => {
+		presetsTimer ??= window.setTimeout(pushPresets, 40);
+	});
 	stopPushing = () => {
 		unsubscribe();
+		unsubscribePresets();
 		clearTimeout(timer);
+		clearTimeout(presetsTimer);
 	};
 	to.onMessage = (message) => {
 		if (message.t === "call") void answerCall(to, message);
-		else if (message.t === "bye") {
+		else if (message.t === "answer") {
+			const pending = asking.get(Number(message.id));
+			if (!pending) return;
+			asking.delete(Number(message.id));
+			if (message.ok) pending.resolve(message.value);
+			else pending.reject(new Error(String(message.error)));
+		} else if (message.t === "bye") {
 			session++;
 			closePeer();
 			forget();
@@ -302,7 +358,7 @@ if (!remote) {
 		if (kept && typeof kept.rejoin === "string") {
 			rejoin = kept.rejoin;
 			rejoinKey = typeof kept.key === "string" ? kept.key : null;
-			peer = typeof kept.peer === "string" ? kept.peer : "A phone";
+			peer = typeof kept.peer === "string" ? kept.peer : "A device";
 			void waitForReturn();
 		}
 	} catch {

@@ -17,7 +17,7 @@ function seen(): boolean {
 	}
 }
 
-let open = !seen() && !remote; // a phone paired from a link goes straight to its job
+let open = !seen() && !remote; // a remote opened from a link goes straight to its job
 const listeners = new Set<() => void>();
 
 export function showWelcome(): void {
@@ -78,8 +78,8 @@ export function Welcome() {
 				</header>
 				<div class="savebody">
 					<p class="lead">
-						Browser editor and wireless phone remote for the Line 6 Catalyst 60. Connect over USB to edit
-						every control, effect, and saved preset.
+						Browser editor for the Line 6 Catalyst 60. Connect over USB to edit every control, effect, and
+						saved preset, and use a phone or another device as a remote.
 					</p>
 					<ul class="welcome-list">
 						<li>
@@ -95,7 +95,8 @@ export function Welcome() {
 								<b>
 									Tested only on a {TESTED.model} with firmware {TESTED.firmware}.
 								</b>{" "}
-								On other amps or firmware, some values can be wrong. The app warns you when this applies.
+								The Catalyst 100 and 200 should work too, but nobody has tested them. With other firmware,
+								some values can be wrong. The app warns you when this applies.
 							</span>
 						</li>
 						<li>
@@ -120,10 +121,10 @@ export function Welcome() {
 							</span>
 						</li>
 						<li>
-							<Icon name="phone" />
+							<Icon name="remote" />
 							<span>
-								<b>Phone remote.</b> Select “Pair a phone” on the computer with the amp, then scan the QR code
-								or enter the 6 digits on the same Wi-Fi (VPN off).
+								<b>Remote.</b> Select “Remote control” on the device with the amp, then scan the QR code or
+								enter the 6 digits on the same Wi-Fi (VPN off).
 							</span>
 						</li>
 					</ul>

@@ -12,7 +12,7 @@ import { Options, PickerButton, Power, Route, TapTempo, Toggle } from "./control
 import { effectNamed, modelKey, SECTION, settingList } from "./describe.ts";
 import { CATEGORY_CLASS, Icon, type IconName } from "./Icon.tsx";
 import { Knob } from "./Knob.tsx";
-import { type Key, type PhonePage, setValue, update, useUi, valueAt } from "./store.ts";
+import { busyLabel, type Key, type PhonePage, setValue, update, useUi, valueAt } from "./store.ts";
 import { TIPS } from "./tips.ts";
 import { showWelcome } from "./Welcome.tsx";
 
@@ -247,12 +247,20 @@ function EffectCard({ slot, activePage }: { slot: Slot; activePage: PhonePage })
 }
 
 export function Cards() {
-	const { phonePage } = useUi();
+	const ui = useUi();
+	const { phonePage } = ui;
 	const amp = useSettings("amp");
 	const [advOpen, setAdvOpen] = useState(false);
+	// While the amp loads, reads or saves, a change would be lost: the controls are locked and dimmed.
+	const busy = busyLabel(ui) !== null;
 
 	return (
-		<main id="cards" class="cards" data-needs-amp>
+		<main
+			id="cards"
+			class={`cards${busy ? " busy" : ""}`}
+			aria-busy={busy ? "true" : undefined}
+			data-needs-amp
+		>
 			<Deck id="amp" kind="amp" icon="amp" title="Amp" activePage={phonePage}>
 				<AmpPicker />
 				<div class="amp-console">

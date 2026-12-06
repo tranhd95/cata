@@ -640,7 +640,8 @@ body.side-open .workspace {
 	min-width: 0;
 }
 
-.readout .rstate {
+.readout .rstate,
+.readout .rverb {
 	font-size: 13.5px;
 	font-weight: 700;
 	color: var(--ink);
@@ -655,7 +656,8 @@ body.side-open .workspace {
 	color: var(--change);
 }
 
-.readout .rcap {
+.readout .rcap,
+.readout .rwhat {
 	font-size: 12px;
 	font-weight: 600;
 	color: var(--muted);
@@ -2817,17 +2819,18 @@ body.offline .side [data-needs-amp] .btn {
 	align-items: baseline;
 	justify-content: space-between;
 	gap: 10px;
-	padding: 10px 14px;
+	padding: 14px 16px;
 	border-radius: 8px;
 	border: 1px solid var(--line);
 	background: var(--panel-2);
 }
 
-.paircode {
+/* `.pairtext p` sets 14px; the code must win over it: it is what the other device needs. */
+.pairtext .paircode {
 	margin: 0;
-	font: 700 28px / 1 var(--font-mono);
+	font: 700 40px / 1 var(--font-mono);
 	font-variant-numeric: tabular-nums;
-	letter-spacing: 0.08em;
+	letter-spacing: 0.1em;
 	color: var(--ink);
 }
 
@@ -3304,11 +3307,13 @@ body.offline .side [data-needs-amp] .btn {
 	}
 
 	.readout .rcap,
-	.readout .rtap {
+	.readout .rtap,
+	.readout .rwhat {
 		display: none;
 	}
 
-	.readout .rstate {
+	.readout .rstate,
+	.readout .rverb {
 		font-size: 12px;
 		max-width: 74px;
 		line-height: 1.15;
@@ -3666,4 +3671,181 @@ body.offline .side [data-needs-amp] .btn {
 	.flash {
 		animation: deck-mark 2.8s steps(1, end);
 	}
+}
+
+/* ---- The amp is busy: loading, reading or saving ----
+ * The busy look comes after 150 ms, so that a quick task does not flash. */
+
+@keyframes busy-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes busy-out {
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes busy-dim {
+	to {
+		opacity: 0.45;
+	}
+}
+
+@keyframes busy-slide {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(250%);
+	}
+}
+
+@keyframes busy-pulse {
+	50% {
+		opacity: 0.55;
+	}
+}
+
+/* :where() keeps the fixed position that the readout has on a phone. */
+:where(.readout) {
+	position: relative;
+	overflow: hidden;
+}
+
+/* The two texts share one place: the state, or what the amp is busy with. */
+.readout .rmeta {
+	display: grid;
+}
+
+.readout .rnow,
+.readout .rbusy {
+	grid-area: 1 / 1;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.readout .rbusy {
+	opacity: 0;
+	animation: busy-in 0.16s var(--ease) 0.15s both;
+}
+
+.readout .rverb {
+	color: var(--accent);
+}
+
+.readout.busy .rnow {
+	animation: busy-out 0.12s var(--ease) 0.15s both;
+}
+
+.readout.busy .lcd {
+	animation: busy-pulse 1.2s ease-in-out 0.15s infinite;
+}
+
+/* A thin bar that moves along the bottom edge. */
+.readout .rbar {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 3px;
+	overflow: hidden;
+	opacity: 0;
+	animation: busy-in 0.16s var(--ease) 0.15s both;
+}
+
+.readout .rbar::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	width: 40%;
+	background: var(--accent);
+	border-radius: 2px;
+	animation: busy-slide 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* The preset that was clicked, until the amp plays it. */
+.pmain.loading {
+	animation: busy-pulse 1.2s ease-in-out infinite;
+}
+
+/* Controls are locked while the amp is busy, and dimmed after the delay. Scrolling still operates. */
+.cards.busy .card {
+	pointer-events: none;
+}
+
+.cards.busy .card > * {
+	animation: busy-dim 0.2s var(--ease) 0.15s both;
+}
+
+/* In a dialog: a moving bar, or a bar that fills when there is a count. */
+.askbar {
+	position: relative;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--line-subtle);
+	overflow: hidden;
+	animation: busy-in 0.16s var(--ease) 0.15s both;
+}
+
+.askbar > span {
+	position: absolute;
+	inset: 0 auto 0 0;
+	width: 40%;
+	background: var(--accent);
+	border-radius: 2px;
+	animation: busy-slide 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.askbar.count > span {
+	animation: none;
+	transition: width 0.3s var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	/* No movement: a still bar, and no pulse. */
+	.readout .rbar::before,
+	.askbar > span {
+		animation: none;
+		width: 100%;
+		opacity: 0.6;
+	}
+
+	.askbar.count > span {
+		opacity: 1;
+	}
+
+	.readout.busy .lcd,
+	.pmain.loading {
+		animation: none;
+	}
+}
+
+/* The presets that a sync copies: a list under a title, which scrolls when it is long. */
+.diff.names {
+	max-height: 12.5rem;
+	overflow-y: auto;
+}
+
+.diff.names li {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 10px;
+}
+
+.diff.names li.dtitle {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+}
+
+.dnote {
+	font-size: 12px;
+	color: var(--muted);
 }

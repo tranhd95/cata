@@ -11,6 +11,7 @@ interface Sim {
 	panel: Map<number, number>;
 	slots: Map<number, number>[];
 	names: string[];
+	member: number;
 	turn(name: string, value: number): void;
 	unplug(): void;
 	plug(): void;
@@ -51,6 +52,21 @@ test("the simulated amp is found, tested, and connects", async ({ page }) => {
 	await expect(page.locator("#side")).toContainText("Clean Sparkle");
 	await expect(page.locator("#side")).toContainText("Leslie Organ");
 	expect(errors).toEqual([]);
+});
+
+test("a Catalyst 100 connects, says that it is not tested, and takes changes", async ({ page }) => {
+	await page.goto("/?sim");
+	// The start screen asks the amp what it is. A real amp does not change its model, so let that end first.
+	await expect(page.getByRole("dialog", { name: "How do you want to start?" })).toContainText("Tested");
+	await page.evaluate(() => {
+		simAmp.member = 2; // answers as a Catalyst 100, and ignores messages for a Catalyst 60
+	});
+	await page.getByRole("button", { name: "Connect to Catalyst 60 (simulated)" }).click();
+	await expect(page.locator("#status")).toHaveText("Connected");
+	await expect(page.locator(".knob[data-key=gain]")).toHaveAttribute("aria-valuetext", "25 %");
+	await expect(page.getByText("This is a Catalyst 100.").first()).toBeVisible();
+	await raiseGain(page, 5);
+	await expect.poll(async () => Math.round((((await onAmp(page, GAIN)) ?? 0) * 100) / 255)).toBe(30);
 });
 
 test("a knob change reaches the amp and marks the preset as not saved", async ({ page }) => {
@@ -174,6 +190,8 @@ test("Save all shows what changes in each preset", async ({ page }) => {
 	await expect(page.locator(".pmain.edited")).toHaveCount(1);
 	await page.locator("#side .pmain", { hasText: /^1B/ }).click();
 	await expect(page.locator("#readout")).toHaveAttribute("aria-label", /Bank 1, channel B/);
+	// The readout shows 1B at once; the controls are locked until the amp has loaded it.
+	await expect(page.locator("#readout")).not.toHaveAttribute("aria-busy", "true");
 	await page.locator(".knob[data-key=treble]").focus();
 	await page.keyboard.press("ArrowDown");
 	await expect(page.locator(".pmain.edited")).toHaveCount(2);
@@ -205,4 +223,33 @@ test("the signal chain does not move the page to a section that is in view", asy
 	await expect(boost).toHaveClass(/\bflash\b/);
 	await expect(page.locator("#card-amp")).not.toHaveClass(/\bflash\b/);
 	expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("while a preset loads, the readout and the row show it, and the controls are locked", async ({
+	page,
+}) => {
+	await connect(page);
+	// Slow the simulated amp, as a real amp is.
+	await page.evaluate(() => {
+		const plain = window.setTimeout;
+		window.setTimeout = ((run: TimerHandler, delay?: number, ...rest: unknown[]) =>
+			plain(run, delay === 4 ? 60 : delay, ...rest)) as typeof window.setTimeout;
+	});
+	await page.locator("#side .pmain", { hasText: /^3A/ }).click();
+	const readout = page.locator("#readout");
+	await expect(readout).toHaveAttribute("aria-busy", "true");
+	await expect(readout).toHaveAttribute("aria-label", /Bank 3, channel A\. .*Busy: Loading preset 3A…/);
+	await expect(page.locator(".pmain.loading")).toContainText("3A");
+	await expect(page.locator("#cards")).toHaveAttribute("aria-busy", "true");
+	// A key on a knob during the load changes nothing.
+	const treble = page.locator(".knob[data-key=treble]");
+	const before = await treble.getAttribute("aria-valuenow");
+	await treble.focus();
+	await page.keyboard.press("ArrowDown");
+	expect(await treble.getAttribute("aria-valuenow")).toBe(before);
+
+	await expect(readout).not.toHaveAttribute("aria-busy", "true", { timeout: 15_000 });
+	await expect(page.locator(".pmain.loading")).toHaveCount(0);
+	await expect(page.locator(".pmain.cur")).toContainText("3A");
+	await expect(page.locator(".pmain.edited")).toHaveCount(0);
 });

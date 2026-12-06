@@ -139,7 +139,7 @@ function ConnectionButton() {
 	const { state, message } = midi;
 	if (state === "connected") {
 		// In the demo there is nothing to disconnect from: the button leaves the demo. Its drafts stay in
-		// the demo, so only a paired phone needs a question.
+		// the demo, so only a connected remote needs a question.
 		const leaving = demo && !remote;
 		const onDisconnect = () => {
 			const hasPhone = !remote && pairState.kind === "paired";
@@ -147,14 +147,14 @@ function ConnectionButton() {
 				if (!hasPhone) return openDemo(false);
 				ask({
 					title: "Leave the demo?",
-					lines: [`The paired phone (${pairState.name}) will lose access to the demo amp.`],
+					lines: [`The remote (${pairState.name}) will lose access to the demo amp.`],
 					action: "Leave the demo",
 					working: "Leaving",
 					run: async () => openDemo(false),
 				});
 				return;
 			}
-			const unsaved = editedCount();
+			const unsaved = editedCount(true);
 			if (unsaved > 0 || hasPhone) {
 				const reasons: string[] = [];
 				if (unsaved > 0) {
@@ -162,17 +162,17 @@ function ConnectionButton() {
 						`${unsaved} preset${unsaved > 1 ? "s have" : " has"} unsaved changes kept as browser drafts.`,
 					);
 				}
-				if (hasPhone) reasons.push(`The paired phone (${pairState.name}) will lose access to the amp.`);
+				if (hasPhone) reasons.push(`The remote (${pairState.name}) will lose access to the amp.`);
 				ask({
-					title: remote ? "End phone pairing?" : "Disconnect from the amp?",
+					title: remote ? "Stop the remote?" : "Disconnect from the amp?",
 					lines: [
 						...reasons,
 						remote
-							? "You can pair again later with a new code from the computer."
+							? "You can connect again later with a new code from the main device."
 							: "Disconnect before opening Catalyst Edit. Reconnect any time to continue editing.",
 					],
-					action: remote ? "Unpair" : "Disconnect",
-					working: remote ? "Unpairing" : "Disconnecting",
+					action: remote ? "Stop remote" : "Disconnect",
+					working: remote ? "Stopping" : "Disconnecting",
 					run: () => disconnect(),
 				});
 				return;
@@ -185,11 +185,11 @@ function ConnectionButton() {
 				class="btn conn on"
 				type="button"
 				aria-label={
-					remote ? "Unpair" : leaving ? "Leave the demo" : `Disconnect from ${midi.port ?? "the amp"}`
+					remote ? "Stop remote" : leaving ? "Leave the demo" : `Disconnect from ${midi.port ?? "the amp"}`
 				}
 				data-tip={
 					remote
-						? "End the pairing. This phone then works on its own again."
+						? "Stop the remote. This device then works on its own again."
 						: leaving
 							? "Leave the demo and go to the start screen. Your demo changes stay in the demo."
 							: "Disconnect from the amp. Do this before you open Catalyst Edit."
@@ -198,7 +198,7 @@ function ConnectionButton() {
 			>
 				<span class="sdot" aria-hidden="true" />
 				<span class="cname">{midi.port ?? "Connected"}</span>
-				<span class="cact">{remote ? "Unpair" : leaving ? "Leave demo" : "Disconnect"}</span>
+				<span class="cact">{remote ? "Stop remote" : leaving ? "Leave demo" : "Disconnect"}</span>
 				<span class="cicon" aria-hidden="true">
 					<Icon name="power" size={16} />
 				</span>
@@ -212,7 +212,7 @@ function ConnectionButton() {
 		return (
 			<button id="read" class="btn conn" type="button" disabled>
 				<span class="sdot" aria-hidden="true" />
-				<span id="status">{message ?? "Waiting for the computer"}</span>
+				<span id="status">{message ?? "Waiting for the main device"}</span>
 			</button>
 		);
 	}

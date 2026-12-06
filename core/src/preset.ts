@@ -89,16 +89,18 @@ export function dumps(value: Json, depth = 0): string {
 
 /**
  * Write a preset file from the amp's stored values (by parameter id). `values` must hold every setting
- * of the sound, as a full read of the amp gives. `modified` is the file's date, in seconds.
+ * of the sound, as a full read of the amp gives. `modified` is the file's date, in seconds. `device` is
+ * the model the file is for (0x250001 = Catalyst 60, the default).
  */
 export function presetFromValues(
 	values: ReadonlyMap<number, number>,
 	name: string,
 	modified = Math.floor(Date.now() / 1000),
+	device: number = catalyst60.file.device,
 ): string {
 	return `${dumps({
 		data: {
-			device: catalyst60.file.device,
+			device,
 			device_version: catalyst60.file.deviceVersion,
 			meta: {
 				application: APPLICATION,

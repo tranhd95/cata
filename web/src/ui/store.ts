@@ -49,11 +49,15 @@ export interface SaveState {
 /** A question before something that cannot be taken back; it stays open and shows progress while it runs. */
 export interface AskState {
 	title: string;
-	/** Text (a leading ! makes it a warning), rows of presets (slot, name), or a list of changes. */
+	/**
+	 * Text (a leading ! makes it a warning), rows of presets (slot, name), a list of changes, or a list of
+	 * preset names under a title. A name with `renamed` gets a number because the name is taken.
+	 */
 	lines: readonly (
 		| string
 		| readonly (readonly [string, string])[]
 		| { changes: readonly Change[]; title?: string }
+		| { names: readonly { name: string; renamed: boolean }[]; title: string }
 	)[];
 	action: string;
 	/**
@@ -66,6 +70,8 @@ export interface AskState {
 		ends?: boolean;
 		run: (progress: (done: number) => void) => Promise<void>;
 	};
+	/** A checkbox above the buttons, such as "Don't ask again". `set` runs at each change. */
+	option?: { label: string; checked: boolean; set: (checked: boolean) => void };
 	/** Which of the two is running. */
 	step?: "first" | "action";
 	/** The verb shown with the count while it runs, as in "Reading 3 of 12…". */
@@ -102,6 +108,8 @@ export interface Ui {
 	current: { kind: "slot"; index: number } | { kind: "library"; id: string } | null;
 	/** What the preset manager is doing with the amp at the moment, in words; null when it is idle. */
 	working: string | null;
+	/** The preset that is loading after a click on it, until the amp plays it. */
+	loading: { kind: "slot"; index: number } | { kind: "library"; id: string } | null;
 	/** The two slots that were swapped last, for the transition; `n` tells one swap from the next. */
 	swapMark: { a: number; b: number; n: number } | null;
 	/** A preset picked up with touch-and-hold; the next tap on a slot swaps (or copies) it there. */
@@ -178,6 +186,7 @@ let ui: Ui = {
 	library: [],
 	current: null,
 	working: null,
+	loading: null,
 	swapMark: null,
 	picked: null,
 	presetMenu: null,
@@ -192,6 +201,12 @@ export function update(patch: Partial<Ui>): void {
 }
 
 export const getUi = (): Ui => ui;
+
+/** Call `listener` after each change of the state. Returns the function that stops it. */
+export function subscribe(listener: () => void): () => void {
+	listeners.add(listener);
+	return () => void listeners.delete(listener);
+}
 
 /** The current state; the component is drawn again whenever it changes. */
 export function useUi(): Ui {
@@ -249,7 +264,7 @@ export function dismissToast(): void {
 export const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** Resolves when the preset manager is not working with the amp. */
-function idle(): Promise<void> {
+export function idle(): Promise<void> {
 	return new Promise((resolve) => {
 		const check = () => {
 			if (ui.working) return;
@@ -309,6 +324,11 @@ export function commitUndoGesture(key: Key): void {
 	dragOrigin = null;
 }
 
+/** What the amp is busy with, in words, or null. The controls are locked meanwhile. */
+export function busyLabel(now: Ui): string | null {
+	return now.working ?? (now.reading ? "Reading…" : null);
+}
+
 export function clearUndo(): void {
 	undoStack.length = 0;
 	dragOrigin = null;
@@ -316,6 +336,7 @@ export function clearUndo(): void {
 }
 
 export function undoLast(): void {
+	if (busyLabel(ui)) return;
 	const item = undoStack.pop();
 	if (!item) return;
 	update({ undoCount: undoStack.length });
@@ -385,6 +406,8 @@ function flush(): void {
  * sends are spaced out, so that the amp gets the latest value and not every step on the way.
  */
 export function setValue(key: Key, value: Value, live = false, skipUndo = false): void {
+	// While the amp loads, reads or saves, a change here would be lost: the controls are locked.
+	if (busyLabel(ui)) return;
 	if (!live && !skipUndo && !dragOrigin) {
 		const prev = valueAt(ui.snap, key);
 		if (prev !== undefined && prev !== value) {
@@ -562,9 +585,16 @@ export function untested(snap: Snapshot): string | null {
 	const info = snap.info;
 	if (!info || info.tested) return null;
 	const tested = `${TESTED.model} with firmware ${TESTED.firmware}`;
+	const firmware = info.firmware ?? "of an unknown version";
 	if (!info.model)
-		return `This amp did not say it is a ${TESTED.model}. Cata was tested only on a ${tested}.`;
-	return `This amp has firmware ${info.firmware ?? "of an unknown version"}. Cata was tested only on a ${tested}.`;
+		return `This amp did not say it is a Catalyst 60, 100 or 200. Cata was tested only on a ${tested}.`;
+	if (info.name !== TESTED.model) {
+		// The Catalyst 100 and 200 have the same MIDI table as the 60, so the tables should fit them.
+		return info.firmware === TESTED.firmware
+			? `This is a ${info.name}. Cata was tested only on a ${tested}. The ${info.name} has the same MIDI table, so Cata should work.`
+			: `This is a ${info.name} with firmware ${firmware}. Cata was tested only on a ${tested}.`;
+	}
+	return `This amp has firmware ${firmware}. Cata was tested only on a ${tested}.`;
 }
 
 // The amps plugged in, kept up to date, so that the start sheet can name each one and say what firmware
@@ -577,7 +607,7 @@ function askAmps(amps: FoundAmp[] | null): void {
 	if (demo) {
 		// The demo connects at once (main.tsx). Asking at the same time would mix the two conversations,
 		// and the simulated amp always says the same: the tested model and firmware.
-		const info: AmpInfo = { model: true, firmware: TESTED.firmware, tested: true };
+		const info: AmpInfo = { name: TESTED.model, model: true, firmware: TESTED.firmware, tested: true };
 		update({ ampInfo: Object.fromEntries(amps.map((amp) => [amp.id, info])) });
 		return;
 	}

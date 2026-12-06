@@ -1,6 +1,6 @@
 {
 	"name": "cata",
-	"version": "0.1.1",
+	"version": "0.2.0-rc.1",
 	"private": true,
 	"description": "Unofficial editor and protocol library for the Line 6 Catalyst 60 guitar amp. Not affiliated with Line 6 or Yamaha Guitar Group.",
 	"license": "MIT",
@@ -22,6 +22,7 @@
 		"dev": "pnpm --filter cata-core build && pnpm --filter cata-web dev",
 		"test:e2e": "pnpm --filter cata-core build && pnpm --filter cata-web test:e2e",
 		"test:amp": "pnpm --filter cata-core build && pnpm --filter cata-web test:amp",
+		"release": "node --experimental-strip-types scripts/release.ts",
 		"prepare": "lefthook install"
 	},
 	"devDependencies": {

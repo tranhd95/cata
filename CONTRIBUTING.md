@@ -13,7 +13,7 @@ which rules a change must obey.
 
 Do not report a security problem in a public issue. Read [SECURITY.md](SECURITY.md).
 
-**Do you have a different Catalyst model or firmware?** Your report is very useful. Tell us what Cata
+**Do you have a Catalyst 100 or 200, or a different firmware?** Your report is very useful. Tell us what Cata
 shows and what the amp does. Make a copy of your presets before you test (see
 [docs/user-guide.md](docs/user-guide.md#files)).
 
@@ -97,15 +97,44 @@ Use these words:
 | Word          | Meaning                                                                              |
 | ------------- | ------------------------------------------------------------------------------------ |
 | amp           | The Catalyst amplifier                                                               |
-| computer      | The device that is connected to the amp with a USB cable                             |
-| phone         | A phone or tablet that controls the amp through the computer, also an iPhone or iPad |
+| main device   | The device that is connected to the amp with a USB cable                             |
+| remote        | A second device with a browser that controls the amp through the main device         |
 | preset        | One of the twelve stored sounds, 1A to 6B                                            |
 | Manual        | The mode where the amp plays the positions of its own knobs                          |
 | draft         | Changes to a preset that are not saved on the amp                                    |
 | library       | Presets that Cata keeps in the browser, not on the amp                               |
 | set           | All twelve presets in one file (`.catl6a`)                                           |
-| pair, unpair  | Connect a phone to the computer, and stop that connection                            |
+| pairing       | In code and in technical documents: how a remote connects to the main device         |
 | Catalyst Edit | The editor program from Line 6                                                       |
+
+## Releasing
+
+The maintainer makes the releases. The tag `vX.Y.Z` gives the version of a release. The root
+`package.json` has the same number. The packages `core` and `web` have no version.
+
+1. Make sure that the `## [Unreleased]` section of CHANGELOG.md tells all the changes.
+2. In the top folder of the repository, run the release script:
+
+   ```sh
+   pnpm release 0.2.0
+   ```
+
+   The script stops if the version is not correct, if the working tree has changes, if the tag
+   `v0.2.0` exists, or if the `[Unreleased]` section is empty. If all is correct, the script:
+
+   - moves the notes under `## [0.2.0] - <date>`, and keeps an empty `[Unreleased]` section,
+   - updates the links at the end of CHANGELOG.md,
+   - sets the version in the root `package.json`,
+   - commits `Release 0.2.0` and makes the annotated tag `v0.2.0`.
+
+3. Examine the commit. The script does not push. To publish the release, push the commit and the tag:
+
+   ```sh
+   git push && git push origin v0.2.0
+   ```
+
+Between releases, each build shows the version that `git describe` gives, for example
+`0.2.0-3-gf10fb01`. Read [docs/hosting.md](docs/hosting.md#the-version-of-a-build).
 
 ## License
 
