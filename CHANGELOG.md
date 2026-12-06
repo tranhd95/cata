@@ -25,6 +25,9 @@ This file records the important changes to Cata. The format follows
   two releases showed the same version.
 - The version is only in the root `package.json` and in the release tag. The packages `core` and `web`
   have no version.
+- The server answers 404 for an address that is not a file. Before, it sent the page for each address,
+  also for `/robots.txt`. The page has only one address, `/`.
+- The server sends `.txt` files as text and `.xml` files as XML. Before, it sent them as binary data.
 
 ## [0.1.1] - 2026-12-05
 

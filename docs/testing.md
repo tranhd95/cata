@@ -6,6 +6,7 @@ This document tells you how to test Cata, with and without an amp.
 | --------------------------- | ------------------------------------------------------- | ------------- | ----- |
 | [Core tests](#core-tests)   | `pnpm check`                                            | No            | Yes   |
 | [Page tests](#page-tests)   | `pnpm test:e2e`, `pnpm --filter cata-web test:browsers` | No            | Yes   |
+| [Server tests](#server-tests) | `pnpm build`, then `pnpm --filter cata-web test:server` | No          | No    |
 | [Amp tests](#amp-tests)     | `pnpm test:amp`                                         | Yes           | No    |
 | [Real phones](#real-phones) | A checklist, by hand                                    | Yes           | No    |
 
@@ -108,6 +109,19 @@ pnpm --filter cata-web test:browsers
 ```
 
 To keep the setting, set `PLAYWRIGHT_BROWSERS_PATH` as a user environment variable.
+
+## Server tests
+
+The page tests use the Vite dev server. The production server,
+[`web/server/serve.ts`](../web/server/serve.ts), is different. Thus
+[`web/server/serve.test.ts`](../web/server/serve.test.ts) starts `serve.ts` with the built page and
+examines its responses: the page, the built files, the file types and the cache headers. A path that is
+not a file must get 404, not the page. The tests use the test runner of Node, with no packages.
+
+```sh
+pnpm build
+pnpm --filter cata-web test:server
+```
 
 ## Amp tests
 

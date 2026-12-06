@@ -23,6 +23,8 @@ const TYPES: Record<string, string> = {
 	".json": "application/json",
 	".webmanifest": "application/manifest+json",
 	".woff2": "font/woff2",
+	".txt": "text/plain; charset=utf-8",
+	".xml": "application/xml; charset=utf-8",
 };
 
 async function file(path: string): Promise<string | null> {
@@ -46,7 +48,9 @@ createServer(async (req, res) => {
 			return;
 		}
 		const path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
-		const found = (await file(path === "/" ? "index.html" : path)) ?? (await file("index.html"));
+		// The page has one address, "/" (the state is in ?demo and #pair=). Thus a path that is not a file
+		// gets 404, not the page: else each address, also /robots.txt, looks like the start page.
+		const found = await file(path === "/" ? "index.html" : path);
 		if (!found) {
 			res.statusCode = 404;
 			res.end();
