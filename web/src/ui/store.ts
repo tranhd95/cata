@@ -49,11 +49,15 @@ export interface SaveState {
 /** A question before something that cannot be taken back; it stays open and shows progress while it runs. */
 export interface AskState {
 	title: string;
-	/** Text (a leading ! makes it a warning), rows of presets (slot, name), or a list of changes. */
+	/**
+	 * Text (a leading ! makes it a warning), rows of presets (slot, name), a list of changes, or a list of
+	 * preset names under a title. A name with `renamed` gets a number because the name is taken.
+	 */
 	lines: readonly (
 		| string
 		| readonly (readonly [string, string])[]
 		| { changes: readonly Change[]; title?: string }
+		| { names: readonly { name: string; renamed: boolean }[]; title: string }
 	)[];
 	action: string;
 	/**

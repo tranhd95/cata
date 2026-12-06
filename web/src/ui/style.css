@@ -3822,3 +3822,26 @@ body.offline .side [data-needs-amp] .btn {
 		animation: none;
 	}
 }
+
+/* The presets that a sync copies: a list under a title, which scrolls when it is long. */
+.diff.names {
+	max-height: 12.5rem;
+	overflow-y: auto;
+}
+
+.diff.names li {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 10px;
+}
+
+.diff.names li.dtitle {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+}
+
+.dnote {
+	font-size: 12px;
+	color: var(--muted);
+}

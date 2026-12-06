@@ -166,6 +166,16 @@ function AskSheet({ question, close }: { question: AskState; close: () => void }
 						<p key={line} class={line.startsWith("!") ? "warn" : "hint"}>
 							{line.replace(/^!/, "")}
 						</p>
+					) : "names" in line ? (
+						<ul key={`names-${index}`} class="diff names" aria-label={line.title}>
+							<li class="dtitle">{line.title}</li>
+							{line.names.map((item) => (
+								<li key={item.name}>
+									<span class="dlabel">{item.name}</span>
+									{item.renamed && <span class="dnote">new name: the name is taken</span>}
+								</li>
+							))}
+						</ul>
 					) : "changes" in line ? (
 						<ul
 							key={`changes-${index}`}

@@ -49,7 +49,6 @@ function peer(): Peer {
 }
 
 const presets = (n: number) => (n === 1 ? "1 preset" : `${n} presets`);
-const verb = (n: number, one: string, more: string) => (n === 1 ? one : more);
 
 /** Make the two libraries the same. Returns how many presets each side got. */
 async function sync(other: Peer): Promise<{ here: number; there: number }> {
@@ -73,7 +72,7 @@ export async function offerSync(onConnect = false): Promise<void> {
 		if (!onConnect) toast(message(error), "bad");
 		return;
 	}
-	const { toHere, toThere } = diff;
+	const { toHere, toThere, namesHere, namesThere } = diff;
 	if (toHere.length === 0 && toThere.length === 0) {
 		if (!onConnect) toast("The two libraries have the same presets.");
 		return;
@@ -86,9 +85,11 @@ export async function offerSync(onConnect = false): Promise<void> {
 		title: onConnect ? "Sync the libraries?" : "Sync the libraries",
 		lines: [
 			...(onConnect ? [`The library on this device is different from the library on ${other.name}.`] : []),
-			...(here ? [`${presets(here)} from ${other.name} ${verb(here, "comes", "come")} to this device.`] : []),
-			...(there ? [`${presets(there)} from this device ${verb(there, "goes", "go")} to ${other.name}.`] : []),
-			"Then both libraries have all the presets. If a different preset has the same name, the copy gets a number, for example “Blues Lead (2)”. Nothing is deleted.",
+			...(here ? [{ title: `To this device, from ${other.name} (${here})`, names: namesHere }] : []),
+			...(there ? [{ title: `To ${other.name}, from this device (${there})`, names: namesThere }] : []),
+			[...namesHere, ...namesThere].some((item) => item.renamed)
+				? "Then both libraries have all the presets. A different preset has the same name, so the copy gets a number. Nothing is deleted."
+				: "Then both libraries have all the presets. Nothing is deleted.",
 		],
 		action: "Sync",
 		working: "Syncing",

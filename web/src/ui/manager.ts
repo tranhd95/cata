@@ -448,16 +448,41 @@ const settingsOnly = (sound: Sound): Sound => ({ ...sound, name: "" });
  */
 function addToLibrary(sound: Sound): string | null {
 	const { library } = getUi();
-	const base = withoutSlotPrefix(sound.name).trim() || "Preset";
 	const there = library.flatMap((item) => shownSound(item.entry) ?? []);
 	if (there.some((other) => sameSound(settingsOnly(other), settingsOnly(sound)))) return null;
+	const name = freeName(
+		sound,
+		there.map((other) => other.name),
+	);
+	update({ library: [...library, { id: newId(), entry: { saved: { ...sound, name }, draft: null } }] });
+	return name;
+}
+
+/** The name that a preset gets in a library that has these names: its own, or with a number. */
+function freeName(sound: Sound, taken: readonly string[]): string {
+	const base = withoutSlotPrefix(sound.name).trim() || "Preset";
 	let name = base;
-	for (let n = 2; there.some((other) => other.name === name); n++) {
+	for (let n = 2; taken.includes(name); n++) {
 		const tail = ` (${n})`;
 		name = base.slice(0, 32 - tail.length) + tail;
 	}
-	update({ library: [...library, { id: newId(), entry: { saved: { ...sound, name }, draft: null } }] });
 	return name;
+}
+
+/** The names that these presets get when they are added one after the other to a library with `taken`. */
+function arrivalNames(sounds: readonly Sound[], taken: readonly string[]): Arrival[] {
+	const names = [...taken];
+	return sounds.map((sound) => {
+		const name = freeName(sound, names);
+		names.push(name);
+		return { name, renamed: name !== (withoutSlotPrefix(sound.name).trim() || "Preset") };
+	});
+}
+
+/** A preset that a sync adds: the name it gets, and if that is not its own name. */
+export interface Arrival {
+	name: string;
+	renamed: boolean;
 }
 
 export function removeFromLibrary(id: string): void {
@@ -755,10 +780,27 @@ export const libraryForPeer = (): Sound[] => savedLibrary();
  * What a sync would do, from the other device's list: `toHere` come to this library, `toThere` go to the
  * other device. Throws if the list has something that is not a preset.
  */
-export function libraryDiff(theirs: unknown): { toHere: Sound[]; toThere: Sound[] } {
+export function libraryDiff(theirs: unknown): {
+	toHere: Sound[];
+	toThere: Sound[];
+	/** The names that they get on arrival, in the same sequence. */
+	namesHere: Arrival[];
+	namesThere: Arrival[];
+} {
 	const list = (Array.isArray(theirs) ? theirs : []).map(checked);
 	const mine = savedLibrary();
-	return { toHere: notIn(list, mine), toThere: notIn(mine, list) };
+	const toHere = notIn(list, mine);
+	const toThere = notIn(mine, list);
+	const shownHere = getUi().library.flatMap((item) => shownSound(item.entry)?.name ?? []);
+	return {
+		toHere,
+		toThere,
+		namesHere: arrivalNames(toHere, shownHere),
+		namesThere: arrivalNames(
+			toThere,
+			list.map((sound) => sound.name),
+		),
+	};
 }
 
 /**

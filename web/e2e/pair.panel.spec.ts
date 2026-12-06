@@ -273,9 +273,10 @@ test("the remote offers to sync the libraries when it connects; Sync on either d
 	await remote.goto((await qr.getAttribute("data-link")) ?? "");
 
 	const question = remote.getByRole("dialog", { name: "Sync the libraries?" });
-	await expect(question).toContainText("1 preset from the main device comes to this device.", {
-		timeout: 20_000,
-	});
+	// It lists the presets that each device gets.
+	const toRemote = question.getByRole("list", { name: "To this device, from the main device (1)" });
+	await expect(toRemote).toContainText("Clean Sparkle", { timeout: 20_000 });
+	await expect(question.getByRole("list")).toHaveCount(1);
 	await expect(question.getByLabel("Don't ask again")).not.toBeChecked();
 	await question.getByRole("button", { name: "Sync" }).click();
 	await expect(remote.locator("#library .pmain")).toHaveText(["Clean Sparkle"]);
@@ -291,7 +292,9 @@ test("the remote offers to sync the libraries when it connects; Sync on either d
 	await computer.keyboard.press("Escape");
 	await computer.getByRole("button", { name: "Sync with the remote" }).click();
 	const fromMain = computer.getByRole("dialog", { name: "Sync the libraries" });
-	await expect(fromMain).toContainText("1 preset from this device goes to the remote.");
+	await expect(fromMain.getByRole("list", { name: "To the remote, from this device (1)" })).toContainText(
+		"Edge of Breakup",
+	);
 	await expect(fromMain.getByRole("checkbox")).toHaveCount(0);
 	await fromMain.getByRole("button", { name: "Sync" }).click();
 	await expect(remote.locator("#library .pmain")).toHaveText(["Clean Sparkle", "Edge of Breakup"]);

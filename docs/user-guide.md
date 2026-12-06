@@ -212,7 +212,7 @@ other device.
 the presets that only the other device has.
 
 - When the remote connects and the two libraries are different, the remote asks if you want to sync
-  them. Select **Sync** or **Not now**. To stop the question, select **Don't ask again**.
+  them. It shows the presets that each device gets. Select **Sync** or **Not now**. To stop the question, select **Don't ask again**.
 - To sync at a different time, select the button under the library: **Sync with the main device** on
   the remote, or **Sync with the remote** on the main device.
 
