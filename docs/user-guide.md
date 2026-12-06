@@ -76,6 +76,9 @@ To stop the connection, click **Disconnect** in the header. Then you can open Ca
   see them.
 - **Undo.** Push Ctrl+Z (Cmd+Z on a Mac) to undo the last change.
 - **Changes on the amp.** When you turn a knob or select a preset on the amp, Cata shows the change.
+- **When the amp is busy.** To load, read or save a preset, the amp needs approximately one second or
+  more. Meanwhile, the readout tells what the amp does and shows a moving bar, and the controls are
+  locked.
 
 ### Manual
 

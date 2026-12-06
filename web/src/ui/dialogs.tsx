@@ -197,6 +197,19 @@ function AskSheet({ question, close }: { question: AskState; close: () => void }
 					),
 				)}
 				{question.option && <AskOption option={question.option} />}
+				{question.busy && (
+					// A moving bar; with a count (all 12 presets), a bar that fills.
+					<div
+						class={`askbar${question.done ? " count" : ""}`}
+						role="progressbar"
+						aria-label={question.step === "first" ? question.first?.working : question.working}
+						aria-valuemin={question.done ? 0 : undefined}
+						aria-valuemax={question.done ? 12 : undefined}
+						aria-valuenow={question.done || undefined}
+					>
+						<span style={question.done ? { width: `${(question.done / 12) * 100}%` } : undefined} />
+					</div>
+				)}
 				<div class="actions">
 					{question.first && (
 						<button class="btn" type="button" disabled={question.busy} onClick={() => confirmAsk("first")}>

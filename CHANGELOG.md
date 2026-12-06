@@ -26,6 +26,10 @@ This file records the important changes to Cata. The format follows
 
 ### Changed
 
+- When the amp loads, reads or saves, the page shows it. The readout shows the preset that you
+  selected at once, says what the amp does, and has a moving bar. The preset row pulses until the amp
+  plays the preset. Dialogs have a progress bar, which fills for all 12 presets. The controls are locked
+  meanwhile, because a change during a load was lost.
 - The welcome dialog and the documents tell which amps Cata supports: firmware 2.02, tested on the
   Catalyst 60.
 - The welcome dialog shows the exact build, for example 0.1.1-3-gf10fb01. Before, all builds between

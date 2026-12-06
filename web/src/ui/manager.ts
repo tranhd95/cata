@@ -339,10 +339,16 @@ const currentShown = (): Sound | null => {
 // ---- what the user can do --------------------------------------------------------------
 // On a remote, each change to a slot goes to the main device (onMain). A change to this library stays here.
 
-export const select = (ref: Ref, label: string) => {
+export const select = async (ref: Ref, label: string): Promise<void> => {
 	clearUndo();
-	if (remote && ref.kind === "slot") return tryOnMain(`Loading ${label}…`, "select", [ref, label]);
-	return work(`Loading ${label}…`, () => load(ref));
+	// The row and the readout show the preset at once, while the amp loads it.
+	update({ loading: ref });
+	try {
+		if (remote && ref.kind === "slot") await tryOnMain(`Loading ${label}…`, "select", [ref, label]);
+		else await work(`Loading ${label}…`, () => load(ref));
+	} finally {
+		update({ loading: null });
+	}
 };
 
 export const rename = (ref: Ref, name: string) => {

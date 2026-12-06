@@ -104,6 +104,8 @@ export interface Ui {
 	current: { kind: "slot"; index: number } | { kind: "library"; id: string } | null;
 	/** What the preset manager is doing with the amp at the moment, in words; null when it is idle. */
 	working: string | null;
+	/** The preset that is loading after a click on it, until the amp plays it. */
+	loading: { kind: "slot"; index: number } | { kind: "library"; id: string } | null;
 	/** The two slots that were swapped last, for the transition; `n` tells one swap from the next. */
 	swapMark: { a: number; b: number; n: number } | null;
 	/** A preset picked up with touch-and-hold; the next tap on a slot swaps (or copies) it there. */
@@ -180,6 +182,7 @@ let ui: Ui = {
 	library: [],
 	current: null,
 	working: null,
+	loading: null,
 	swapMark: null,
 	picked: null,
 	presetMenu: null,
@@ -317,6 +320,11 @@ export function commitUndoGesture(key: Key): void {
 	dragOrigin = null;
 }
 
+/** What the amp is busy with, in words, or null. The controls are locked meanwhile. */
+export function busyLabel(now: Ui): string | null {
+	return now.working ?? (now.reading ? "Reading…" : null);
+}
+
 export function clearUndo(): void {
 	undoStack.length = 0;
 	dragOrigin = null;
@@ -324,6 +332,7 @@ export function clearUndo(): void {
 }
 
 export function undoLast(): void {
+	if (busyLabel(ui)) return;
 	const item = undoStack.pop();
 	if (!item) return;
 	update({ undoCount: undoStack.length });
@@ -393,6 +402,8 @@ function flush(): void {
  * sends are spaced out, so that the amp gets the latest value and not every step on the way.
  */
 export function setValue(key: Key, value: Value, live = false, skipUndo = false): void {
+	// While the amp loads, reads or saves, a change here would be lost: the controls are locked.
+	if (busyLabel(ui)) return;
 	if (!live && !skipUndo && !dragOrigin) {
 		const prev = valueAt(ui.snap, key);
 		if (prev !== undefined && prev !== value) {

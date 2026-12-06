@@ -14,6 +14,7 @@ import {
 	discard,
 	discardAll,
 	editedCount,
+	entryOf,
 	type Ref,
 	sameRef,
 	saveAll,
@@ -45,8 +46,11 @@ function Row(props: {
 	onDropped?: (from: Ref) => void;
 	slide?: number;
 }) {
-	const { current, working, picked } = useUi();
+	const { current, working, picked, loading } = useUi();
 	const isCurrent = sameRef(current, props.target);
+	const isLoading = sameRef(loading, props.target);
+	// A click marks the row at once; it pulses until the amp plays the preset.
+	const lit = loading ? isLoading : isCurrent;
 	const isPicked = sameRef(picked, props.target);
 	const hold = useRef<{ timer: number; fired: boolean } | null>(null);
 	const startHold = (event: PointerEvent) => {
@@ -107,8 +111,9 @@ function Row(props: {
 		>
 			<button
 				type="button"
-				class={`pmain${isCurrent ? " cur" : ""}${edited ? " edited" : ""}`}
+				class={`pmain${lit ? " cur" : ""}${isLoading ? " loading" : ""}${edited ? " edited" : ""}`}
 				aria-current={isCurrent ? "true" : undefined}
+				aria-busy={isLoading ? "true" : undefined}
 				disabled={working !== null}
 				draggable
 				onDragStart={(event) => event.dataTransfer?.setData(DRAG_TYPE, JSON.stringify(props.target))}
@@ -392,7 +397,13 @@ export function Sidebar() {
 
 /** The button in the header that opens and closes the sidebar; it shows the current preset's name. */
 export function PresetsButton() {
-	const { snap, sideOpen } = useUi();
+	const { snap, sideOpen, loading } = useUi();
+	// While a preset loads, the name of that preset: the click has an answer at once.
+	const loadingName = loading
+		? [loading.kind === "slot" ? PRESET_SLOTS[loading.index] : "", shownSound(entryOf(loading))?.name]
+				.filter(Boolean)
+				.join(" ")
+		: "";
 	return (
 		<div id="presets" class="pmenu">
 			<button
@@ -407,7 +418,7 @@ export function PresetsButton() {
 				}}
 			>
 				<Icon name="sidebar" />
-				<b>{snap.presetName || "Presets"}</b>
+				<b>{loadingName || snap.presetName || "Presets"}</b>
 			</button>
 		</div>
 	);
