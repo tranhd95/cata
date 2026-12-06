@@ -5,7 +5,17 @@
 import { readSet, type Sound, toneToItems } from "cata-core";
 import type { DeviceApi, Section, Snapshot, SoundFile } from "../device.ts";
 import { celebrate } from "../ui/celebrate.ts";
-import { deviceName, gathered, type Message, newConnection, opened, post, signal, Wire } from "./link.ts";
+import {
+	deviceName,
+	gathered,
+	type Message,
+	newConnection,
+	opened,
+	post,
+	type SharedPresets,
+	signal,
+	Wire,
+} from "./link.ts";
 
 const REJOIN_KEY = "cata-pair-rejoin";
 
@@ -86,6 +96,8 @@ export class RemoteDevice implements DeviceApi {
 	#next = 1;
 	readonly #calls = new Map<number, Pending>();
 	readonly #listeners = new Set<(snapshot: Snapshot) => void>();
+	#presets: SharedPresets | null = null;
+	readonly #presetListeners = new Set<(presets: SharedPresets) => void>();
 
 	constructor(code: string) {
 		this.#code = code;
@@ -221,6 +233,27 @@ export class RemoteDevice implements DeviceApi {
 	}
 	importSound(file: unknown): Promise<string[]> {
 		return this.#call("importSound", [file]);
+	}
+
+	// ---- the twelve presets: the main device keeps them ----
+
+	/** Call `listener` with the main device's presets now (if known) and after each change. */
+	onPresets(listener: (presets: SharedPresets) => void): () => void {
+		this.#presetListeners.add(listener);
+		if (this.#presets) listener(this.#presets);
+		return () => this.#presetListeners.delete(listener);
+	}
+
+	/**
+	 * Ask the preset manager of the main device to do something with the twelve presets. Resolves with
+	 * its result and the messages it has for the user; rejects with its error.
+	 */
+	presets<T>(
+		action: string,
+		args: unknown[],
+		progress?: (done: number) => void,
+	): Promise<{ value: T; messages: string[] }> {
+		return this.#call(`presets.${action}`, args, progress);
 	}
 
 	// ---- the connection ----
@@ -370,6 +403,10 @@ export class RemoteDevice implements DeviceApi {
 				this.#host = message.snap as Snapshot;
 				this.#sound = (message.sound as Sound | null) ?? null;
 				this.#emit();
+				break;
+			case "presets":
+				this.#presets = message.presets as SharedPresets;
+				for (const listener of this.#presetListeners) listener(this.#presets);
 				break;
 			case "rejoin":
 				if (typeof message.code === "string") remember(message.code);

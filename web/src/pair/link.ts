@@ -1,9 +1,28 @@
-// The direct connection between the computer and a paired phone: WebRTC, with no relay and no STUN
+// The direct connection between the main device and a remote: WebRTC, with no relay and no STUN
 // server, so that it only ever connects across the local network. The server passes one offer and one
 // answer (server/signal.ts); from then on everything goes over a data channel between the two browsers.
 
+import type { Entry } from "cata-core";
+
 /** A message over the link. Large ones are cut into pieces and put together again on the other side. */
 export type Message = { t: string } & Record<string, unknown>;
+
+/**
+ * The twelve presets as the main device keeps them, sent to the remote after each change. The main
+ * device owns the drafts and the saved copies of the slots, so that both devices show the same ones.
+ * `current` is the preset that the amp plays. A library preset of the remote has its id; a library
+ * preset of the main device is only "main", because the remote does not have it.
+ */
+export interface SharedPresets {
+	bank: Entry[];
+	current:
+		| { kind: "slot"; index: number }
+		| { kind: "library"; owner: "main" }
+		| { kind: "library"; owner: "remote"; id: string }
+		| null;
+	/** What the main device is doing with the amp, in words; null when it is idle. */
+	working: string | null;
+}
 
 const PIECE = 16_000;
 const MORE = "\u0001";

@@ -197,3 +197,55 @@ test("cancelling on the computer closes the code", async ({ page, browser }) => 
 	const handset = await phone(browser, link);
 	await expect(handset.getByRole("dialog")).toContainText("expired or was already used");
 });
+
+test("the main device keeps the drafts: a save or a discard on the remote shows on both", async ({
+	page,
+	browser,
+}) => {
+	test.setTimeout(90_000); // the simulated amp saves at the speed of the real one
+	const computer = page;
+	await computer.goto("/?sim");
+	await computer.getByRole("button", { name: "Connect to Catalyst 60 (simulated)" }).click();
+	await expect(computer.locator("#status")).toContainText("Connected");
+	await computer.locator("#pair").click();
+	const qr = computer.locator(".pairwait .qr");
+	await expect(qr).toHaveAttribute("data-link", /#pair=[0-9a-f]{32}$/);
+
+	// a remote with a large screen, so that its preset list shows
+	const context = await browser.newContext({ baseURL: "http://localhost:5173", storageState: WELCOMED });
+	phones.push(context);
+	const remote = await context.newPage();
+	await remote.goto((await qr.getAttribute("data-link")) ?? "");
+	await expect(computer.locator("#pair")).toContainText("Remote:", { timeout: 20_000 });
+
+	const edited = (on: Page) => on.locator(".side .pmain.edited");
+	const gain = (on: Page) => on.locator(".knob[data-key=gain]");
+	// the same number of drafts on both, once neither is busy with the amp
+	const both = async (count: number) => {
+		for (const on of [computer, remote]) {
+			await expect(on.locator("#side")).not.toHaveAttribute("data-busy", "yes", { timeout: 20_000 });
+			await expect(edited(on)).toHaveCount(count, { timeout: 10_000 });
+		}
+	};
+	const raise = async (on: Page) => {
+		await gain(on).focus();
+		for (let i = 0; i < 5; i++) await on.keyboard.press("ArrowUp");
+	};
+	await expect(gain(remote)).toHaveAttribute("aria-valuetext", "25 %");
+
+	// a change on the remote is a draft on both; Save all on the remote saves it for both
+	await raise(remote);
+	await both(1);
+	await remote.locator("#save-all").click();
+	await remote.locator("#modal button.apply").click();
+	await both(0);
+
+	// a change on the main device, discarded on the remote: both go back to the saved 30 %
+	await raise(computer);
+	await both(1);
+	await remote.locator(".pundo").first().click();
+	await remote.locator("#modal button.apply").click();
+	await both(0);
+	await expect(gain(computer)).toHaveAttribute("aria-valuetext", "30 %");
+	await expect(gain(remote)).toHaveAttribute("aria-valuetext", "30 %");
+});

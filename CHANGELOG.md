@@ -33,8 +33,10 @@ This file records the important changes to Cata. The format follows
   computer" is now **Use as a remote**, and its button is **Join**. "Unpair" is now **Stop remote**.
 - The documents tell which browsers can be the main device (Web MIDI) and which can be a remote
   (WebRTC). Chrome on Android is tested as the main device.
-- The user guide tells that drafts and the library are not shared between the main device and the
-  remote, and to save and discard only on the main device.
+- With a remote, the main device keeps the drafts of the 12 presets on the amp. Both devices show the
+  same drafts, and you can save or discard on either device. Before, each device kept its own drafts:
+  after a save on one device, the other device showed an old draft, and a discard there put the old
+  sound back on the amp. Each device keeps its own library.
 
 ## [0.1.1] - 2026-12-05
 

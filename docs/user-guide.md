@@ -176,21 +176,13 @@ You can use the main device and the remote at the same time. A change on one dev
 and the other device shows it immediately. A preset that you select on one device also shows on the
 other device.
 
-But each device keeps its own drafts, its own copy of the saved presets, and its own library, in its
-own browser. They are not shared:
-
-- A change on one device shows as a draft on both devices, because both devices follow the amp.
-- When you save or discard a preset on one device, the other device does not know it. It still shows
-  the preset as changed, and it still has the old saved version.
-- The library on the remote is different from the library on the main device. To move presets from
-  one library to the other, export them to a file on one device, then import the file on the other
-  device. See [Files](#files).
-
-> [!WARNING]
-> **Save and discard only on the main device.** On the remote, do not save or discard a preset that
-> you saved on the main device. Discard on the remote loads the old saved version into the amp. Save
-> on the remote can write an old sound into the slot. Cata does not stop two devices that save at the
-> same time.
+- **The 12 presets on the amp:** the main device keeps their drafts. Both devices show the same
+  drafts. You can save, discard, rename, move and copy presets on either device. The main device does
+  one task at a time: if it is busy, the other device waits.
+- **The library:** each device keeps its own library, in its own browser. The remote shows its own
+  library, not the library of the main device. You can copy a preset from the remote's library into a
+  slot on the amp. To move presets from one library to the other, export them to a file on one
+  device, then import the file on the other device. See [Files](#files).
 
 ## Install Cata as an app
 
@@ -211,7 +203,7 @@ a different site that uses HTTPS. Then Cata opens in its own window, with its ow
   shows seconds. Some settings stay in percent.
 - To connect to the amp directly, the browser must have Web MIDI. A browser without Web MIDI can
   control the amp only as a remote.
-- Drafts and the library are not shared between the main device and the remote.
+- The library is not shared between the main device and the remote.
 
 ## Problems and solutions
 

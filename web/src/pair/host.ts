@@ -6,6 +6,8 @@ import { useEffect, useState } from "preact/hooks";
 import { PAIRING_KEYS, simulated } from "../demo.ts";
 import { device, remote } from "../device.ts";
 import { celebrate } from "../ui/celebrate.ts";
+import { forRemote, sharedPresets } from "../ui/manager.ts";
+import { idle, subscribe } from "../ui/store.ts";
 import { gathered, type Message, newConnection, opened, pairUrl, post, signal, Wire } from "./link.ts";
 
 export type HostState =
@@ -189,11 +191,21 @@ const CALLS: Record<string, Call> = {
 async function answerCall(to: Wire, message: Message): Promise<void> {
 	const id = message.id;
 	const call = CALLS[String(message.m)];
+	const name = String(message.m);
 	try {
-		if (!call) throw new Error(`The main device cannot do “${String(message.m)}”.`);
 		if (!device.connected) throw new Error("The main device is not connected to the amp.");
 		const args = Array.isArray(message.a) ? message.a : [];
-		const value = await call(args, (done) => to.send({ t: "progress", id, done }));
+		const progress = (done: number) => to.send({ t: "progress", id, done });
+		let value: unknown;
+		if (name.startsWith("presets.")) {
+			// The preset manager of this device does it, so that the twelve presets have one owner.
+			value = await forRemote(name.slice("presets.".length), args, progress);
+		} else {
+			if (!call) throw new Error(`The main device cannot do “${name}”.`);
+			// One conversation with the amp at a time: a knob of the remote waits for a save here to end.
+			await idle();
+			value = await call(args, progress);
+		}
 		to.send({ t: "res", id, ok: true, value: value ?? null });
 	} catch (error) {
 		to.send({ t: "res", id, ok: false, error: failure(error) });
@@ -225,9 +237,26 @@ function serve(open: RTCDataChannel): void {
 	const unsubscribe = device.subscribe(() => {
 		timer ??= window.setTimeout(push, 40);
 	});
+	// The twelve presets as this device keeps them: after each change, at most every 40 ms.
+	let presetsTimer: number | undefined;
+	let sent = "";
+	const pushPresets = () => {
+		presetsTimer = undefined;
+		const presets = sharedPresets();
+		const text = JSON.stringify(presets);
+		if (text === sent) return;
+		sent = text;
+		to.send({ t: "presets", presets });
+	};
+	pushPresets();
+	const unsubscribePresets = subscribe(() => {
+		presetsTimer ??= window.setTimeout(pushPresets, 40);
+	});
 	stopPushing = () => {
 		unsubscribe();
+		unsubscribePresets();
 		clearTimeout(timer);
+		clearTimeout(presetsTimer);
 	};
 	to.onMessage = (message) => {
 		if (message.t === "call") void answerCall(to, message);

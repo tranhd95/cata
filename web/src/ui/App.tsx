@@ -154,7 +154,7 @@ function ConnectionButton() {
 				});
 				return;
 			}
-			const unsaved = editedCount();
+			const unsaved = editedCount(true);
 			if (unsaved > 0 || hasPhone) {
 				const reasons: string[] = [];
 				if (unsaved > 0) {

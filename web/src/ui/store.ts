@@ -193,6 +193,12 @@ export function update(patch: Partial<Ui>): void {
 
 export const getUi = (): Ui => ui;
 
+/** Call `listener` after each change of the state. Returns the function that stops it. */
+export function subscribe(listener: () => void): () => void {
+	listeners.add(listener);
+	return () => void listeners.delete(listener);
+}
+
 /** The current state; the component is drawn again whenever it changes. */
 export function useUi(): Ui {
 	const [, redraw] = useState(0);
@@ -249,7 +255,7 @@ export function dismissToast(): void {
 export const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** Resolves when the preset manager is not working with the amp. */
-function idle(): Promise<void> {
+export function idle(): Promise<void> {
 	return new Promise((resolve) => {
 		const check = () => {
 			if (ui.working) return;
