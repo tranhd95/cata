@@ -107,6 +107,35 @@ Use these words:
 | pair, unpair  | Connect a phone to the computer, and stop that connection                            |
 | Catalyst Edit | The editor program from Line 6                                                       |
 
+## Releasing
+
+The maintainer makes the releases. The tag `vX.Y.Z` gives the version of a release. The root
+`package.json` has the same number. The packages `core` and `web` have no version.
+
+1. Make sure that the `## [Unreleased]` section of CHANGELOG.md tells all the changes.
+2. In the top folder of the repository, run the release script:
+
+   ```sh
+   pnpm release 0.2.0
+   ```
+
+   The script stops if the version is not correct, if the working tree has changes, if the tag
+   `v0.2.0` exists, or if the `[Unreleased]` section is empty. If all is correct, the script:
+
+   - moves the notes under `## [0.2.0] - <date>`, and keeps an empty `[Unreleased]` section,
+   - updates the links at the end of CHANGELOG.md,
+   - sets the version in the root `package.json`,
+   - commits `Release 0.2.0` and makes the annotated tag `v0.2.0`.
+
+3. Examine the commit. The script does not push. To publish the release, push the commit and the tag:
+
+   ```sh
+   git push && git push origin v0.2.0
+   ```
+
+Between releases, each build shows the version that `git describe` gives, for example
+`0.2.0-3-gf10fb01`. Read [docs/hosting.md](docs/hosting.md#the-version-of-a-build).
+
 ## License
 
 Cata uses the [MIT License](LICENSE). When you send a contribution, you agree that it uses the same

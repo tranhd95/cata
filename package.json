@@ -22,6 +22,7 @@
 		"dev": "pnpm --filter cata-core build && pnpm --filter cata-web dev",
 		"test:e2e": "pnpm --filter cata-core build && pnpm --filter cata-web test:e2e",
 		"test:amp": "pnpm --filter cata-core build && pnpm --filter cata-web test:amp",
+		"release": "node --experimental-strip-types scripts/release.ts",
 		"prepare": "lefthook install"
 	},
 	"devDependencies": {

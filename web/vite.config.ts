@@ -1,8 +1,34 @@
+import { execFileSync } from "node:child_process";
 import { networkInterfaces } from "node:os";
+import { fileURLToPath } from "node:url";
 import type { Connect } from "vite";
 import { defineConfig } from "vite";
-import pkg from "./package.json" with { type: "json" };
+import root from "../package.json" with { type: "json" };
 import { handlePair } from "./server/signal.ts";
+
+// The version of this build, decided one time: the page shows it, and the build writes it to
+// dist/version.json. The first of these that is available:
+// 1. APP_VERSION, for a build without git, for example in Docker (`--build-arg APP_VERSION=...`).
+// 2. `git describe`: 0.1.1 at the tag v0.1.1, 0.1.1-3-gf10fb01 three commits after it, and -dirty at the
+//    end with uncommitted changes. Without tags (a shallow clone) it is only the commit, f10fb01.
+// 3. The version in the root package.json.
+function buildVersion(): string {
+	const given = process.env.APP_VERSION?.trim();
+	if (given) return given.replace(/^v/, "");
+	try {
+		const described = execFileSync("git", ["describe", "--tags", "--always", "--dirty"], {
+			cwd: fileURLToPath(new URL(".", import.meta.url)),
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		}).trim();
+		if (described) return described.replace(/^v/, "");
+	} catch {
+		// No git, or not in a repository: use the package version.
+	}
+	return root.version;
+}
+
+const version = buildVersion();
 
 // The dev server also passes the pairing messages, the way server/serve.ts does in production.
 const pair: Connect.NextHandleFunction = (req, res, next) => {
@@ -34,12 +60,25 @@ function lanAddress(): string {
 const lan = process.argv.includes("--host") ? lanAddress() : "";
 
 export default defineConfig({
-	define: { __PAIR_HOST__: JSON.stringify(lan), __APP_VERSION__: JSON.stringify(pkg.version) },
+	define: { __PAIR_HOST__: JSON.stringify(lan), __APP_VERSION__: JSON.stringify(version) },
 	plugins: [
 		{
 			name: "cata-pair",
 			configureServer: (server) => void server.middlewares.use(pair),
 			configurePreviewServer: (server) => void server.middlewares.use(pair),
+		},
+		{
+			// GET /version.json tells which build a server has: { "version": "0.1.1-3-gf10fb01" }.
+			// Deployment scripts use this file and its shape.
+			name: "cata-version",
+			apply: "build",
+			generateBundle() {
+				this.emitFile({
+					type: "asset",
+					fileName: "version.json",
+					source: `${JSON.stringify({ version })}\n`,
+				});
+			},
 		},
 	],
 });
