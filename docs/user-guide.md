@@ -140,6 +140,19 @@ Catalyst Edit can open the files that Cata saves, and Cata can open the files th
 To save a set, Cata must load each preset on the amp and read it. This takes approximately 1.4 seconds
 for each preset. You hear each preset while Cata reads it.
 
+### Save to Google Drive, Dropbox or a different app
+
+On a phone or a tablet, an export opens the share sheet of the device. Select Google Drive, Dropbox,
+Files, email or a different app. You do not sign in to Cata for this: the app uses its own sign-in. On
+a computer, the file downloads.
+
+Chrome, and the browsers made from it, can share only some types of file. Thus on these browsers the
+name of the shared file gets `.txt` at the end, for example `Clean Sparkle.catl6p.txt`. The contents
+do not change.
+
+- Cata opens these files: **Add from file** and **Import all** accept `.txt` files.
+- To open such a file in Catalyst Edit, first remove `.txt` from its name.
+
 ## Use a second device as a remote
 
 A remote is a second device with a browser that controls the amp: a phone, a tablet or a different

@@ -8,6 +8,9 @@ This file records the important changes to Cata. The format follows
 
 ### Added
 
+- On a phone or a tablet, an export opens the share sheet: Google Drive, Dropbox, Files, email or a
+  different app, with no sign-in in Cata. On a computer, the file downloads, as before. Chrome shares
+  only some types of file, so there the name gets `.txt` at the end. The imports accept `.txt` files.
 - **Sync** of the libraries between the main device and a remote. When the remote connects and the two
   libraries are different, it asks to sync them, with "Don't ask again". The button **Sync with the
   main device** is under the library on the remote. Sync copies only what is missing on each side, and
