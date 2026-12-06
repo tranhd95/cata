@@ -1,7 +1,8 @@
 # Hosting
 
-This document tells you why and how to put Cata on a server. You do not need a server to use Cata on
-your own computer: `pnpm dev` is sufficient. See the [quick start](../README.md#quick-start).
+This document tells you why and how to put Cata on a server. You do not need a server to use Cata:
+[usecata.app](https://usecata.app) is a hosted copy, and `pnpm dev` runs Cata on your own computer. See
+the [quick start](../README.md#quick-start).
 
 ## Why host Cata
 
@@ -14,10 +15,11 @@ or the library. It does only two things:
 
 Host Cata if you want to:
 
-- Open Cata on a computer without Node.js, pnpm and a copy of the repository.
-- Pair a phone without `pnpm dev:pair` on your computer.
-- Install Cata as an app.
+- Use a copy that you control, for example a changed copy, or a fixed version.
 - Let other people, for example your band, use your copy.
+
+For all other uses, [usecata.app](https://usecata.app) is sufficient. You can pair a phone and install
+Cata as an app from it.
 
 ## Requirements
 
@@ -104,7 +106,7 @@ recipe runs Cata and Caddy with Docker Compose.
 
 5. Open `https://cata.example.com`. Caddy gets the certificate when the first request arrives.
 
-To update Cata to the latest version:
+To update Cata to the latest version on `main`:
 
 ```sh
 docker compose build --pull cata

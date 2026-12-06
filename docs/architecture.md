@@ -147,7 +147,9 @@ Security:
 - Nobody can guess the long id. A person can guess the six-digit code. Thus, after ten wrong codes
   from one address, the server refuses that address for ten minutes.
 - When the connection stops, the computer opens a room with an id that only the computer and the phone
-  know. The phone uses it to connect again. A new code is not necessary.
+  know. The phone uses it to connect again. A new code is not necessary. A room under that id that is
+  still open can be replaced only with its key, so the phone cannot take the place of the computer.
+- The server limits the rooms: 500 in all, 20 from one address, and four waiting requests in one room.
 - A reload of the computer tab keeps the pairing. A close of the tab stops it.
 
 ## Design files

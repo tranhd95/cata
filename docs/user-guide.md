@@ -39,7 +39,7 @@ You need:
 You can try Cata without an amp. The demo uses a simulated Catalyst 60 that runs in your browser. It
 operates in all browsers, also on iPhone and iPad.
 
-1. Open Cata.
+1. Open Cata, for example [usecata.app](https://usecata.app).
 2. On the start screen, click **Try a demo amp**.
 
 Cata connects to the simulated amp at once. The controls, presets, drafts, library and files operate as
@@ -47,7 +47,8 @@ with a real amp.
 
 - Nothing in the demo goes to a real amp. The demo keeps its presets, drafts and library apart from the
   real ones.
-- To stop the demo, click **Leave the demo**.
+- To stop the demo, click **Leave demo** in the header, or **Leave the demo** below it. The start
+  screen then tells you that you left the demo.
 - To open the demo from a link, add `?demo` to the address of Cata.
 
 ## Connect the amp
@@ -162,8 +163,12 @@ connection goes directly between the two browsers. No server relays it.
 
 ## Install Cata as an app
 
-When Cata comes from a site that uses HTTPS, Chrome can install it as an app. On Android, the app then
-opens full screen from the home screen.
+You do not have to install Cata. But you can install it from [usecata.app](https://usecata.app), or from
+a different site that uses HTTPS. Then Cata opens in its own window, with its own icon.
+
+- **Chrome or Edge on a computer:** in the address bar, click the install icon.
+- **Chrome on Android:** open the menu, then select **Add to Home screen** or **Install app**.
+- **Safari on iPhone or iPad:** select **Share**, then **Add to Home Screen**.
 
 ## Limits
 

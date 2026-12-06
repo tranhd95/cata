@@ -7,6 +7,9 @@ through the connected computer.
 
 ### Try it at [usecata.app](https://usecata.app), without any installation
 
+No installation needed. But if you miss installing things, you can still install it: on your phone,
+select “Add to Home Screen”. Cata then opens like a real app, icon and all.
+
 > [!IMPORTANT]
 > Cata is not affiliated with, endorsed by or supported by Line 6 or Yamaha Guitar Group. Cata is
 > tested only on a Catalyst 60 with firmware 2.02. Use it at your own risk.
@@ -53,7 +56,18 @@ directly, because they have no Web MIDI.
 
 ## Quick start
 
-Cata has no public site at this time. Run it on your computer:
+The quickest way is [usecata.app](https://usecata.app):
+
+1. Close Catalyst Edit.
+2. Connect the amp to the computer with a USB cable.
+3. Open [usecata.app](https://usecata.app) in Chrome or Edge.
+4. Click the amp on the start screen. Allow MIDI when the browser asks.
+
+You have no amp? On the start screen, click **Try a demo amp**.
+
+### Run it on your computer
+
+To run your own copy, for example to change the code:
 
 1. Install [Node.js 22](https://nodejs.org/) and [pnpm 10](https://pnpm.io/installation).
 2. Get the code and start the editor:
@@ -69,8 +83,6 @@ Cata has no public site at this time. Run it on your computer:
 4. Connect the amp to the computer with a USB cable.
 5. Open <http://localhost:5173> in Chrome or Edge.
 6. Click the amp on the start screen. Allow MIDI when the browser asks.
-
-You have no amp? On the start screen, click **Try a demo amp**.
 
 ## Documentation
 

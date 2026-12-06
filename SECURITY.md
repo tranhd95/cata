@@ -2,7 +2,9 @@
 
 ## Supported versions
 
-Cata has no releases at this time. We fix security problems only on the `main` branch.
+We fix security problems only in the latest version. [usecata.app](https://usecata.app) always runs
+the latest version. If you host Cata yourself, update to the latest version. The
+[changelog](CHANGELOG.md) lists the versions.
 
 ## Report a vulnerability
 

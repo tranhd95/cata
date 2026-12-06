@@ -113,6 +113,9 @@ To keep the setting, set `PLAYWRIGHT_BROWSERS_PATH` as a user environment variab
 
 The amp tests are in `web/e2e/*.amp.spec.ts`. They use a real amp on this computer.
 
+The amp tests run only when you name them: `pnpm test:amp` (or `playwright test --project=amp`). A plain
+`playwright test` does not run them, so that it never writes to an amp that is connected by chance.
+
 > [!CAUTION]
 > `pnpm test:amp` loads, renames, swaps and saves presets on the amp. A sound that is not saved in a
 > preset is lost. Before you start, close Catalyst Edit and all other tabs of Cata.
@@ -122,7 +125,8 @@ The tests protect your presets:
 1. Before the tests, they read all twelve presets two times. They continue only if the two reads are
    the same.
 2. After the tests, they compare the amp with that copy. If a preset is different, they write the copy
-   back. They do this also when a test fails.
+   back. They do this also when a test fails. If they cannot write the copy back, the run fails and
+   tells you where the copy is.
 
 The tests keep the copies in `web/e2e/.from-amp/`. Git ignores this folder.
 
